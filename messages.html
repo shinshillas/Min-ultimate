@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Мои Сообщения</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <span id="chat-header-title">Мои Сообщения 🔒</span>
+        <a href="people.html" style="font-weight: normal;">Найти собеседника »</a>
+      </div>
+
+      <div class="chat-layout">
+        <div class="dialogs-list" id="dialogs-list"></div>
+
+        <div class="chat-area">
+          <div class="chat-messages" id="chat-box">
+            <div style="color: #777; text-align: center; margin-top: 80px;">
+              Выберите собеседника слева, чтобы открыть защищённый чат.
+            </div>
+          </div>
+
+          <div class="chat-bottom-panel" id="chat-input-panel" style="display: none;">
+            <div id="pm-file-preview" style="display: none; margin-bottom: 5px; color: var(--vk-link);">
+              📎 <span id="pm-file-name"></span>
+              <a onclick="clearPmFile()" style="color: #b00; margin-left: 5px;">[убрать]</a>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <textarea id="pm-input" rows="2" style="margin: 0; resize: none;" placeholder="Введите Ваше сообщение..." oninput="handleTypingInput()" onkeypress="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); sendPrivateMessage(); }"></textarea>
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <button type="button" class="vk-btn" onclick="sendPrivateMessage()">Отправить</button>
+                <label style="color: var(--vk-link); cursor: pointer; text-align: center;">
+                  Фото / GIF
+                  <input type="file" id="pm-image" accept="image/*,.gif" onchange="previewPmFile()">
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    (async function initMessages() {
+      if (!requireAuth()) return;
+      renderLayout('messages');
+
+      const params = new URLSearchParams(window.location.search);
+      let activePeer = normalizeUsername(params.get('to') || '');
+      if (activePeer === currentUser || !users[activePeer]) {
+        activePeer = '';
+      }
+
+      // Получаем индекс последнего сообщения в канале для сортировки диалогов сверху вниз
+      async function getPeerLastActivityIndex(peerUname) {
+        const channel = await getSharedChannelCrypto(peerUname);
+        if (!channel) return -1;
+        let lastIdx = -1;
+        for (let i = 0; i < sealedEnvelopes.length; i++) {
+          if (sealedEnvelopes[i].tag === channel.blindChannelTag) {
+            lastIdx = i;
+          }
+        }
+        return lastIdx;
+      }
+
+      async function renderDialogs() {
+        const activeList = await findActivePeers();
+        const peerSet = new Set(activeList);
+        if (activePeer) peerSet.add(activePeer);
+        Object.keys(users).forEach(u => {
+          if (u !== currentUser) peerSet.add(u);
+        });
+
+        const peersWithOrder = [];
+        for (const peerUname of peerSet) {
+          const lastIdx = await getPeerLastActivityIndex(peerUname);
+          peersWithOrder.push({ username: peerUname, lastIdx });
+        }
+
+        // Сортируем: у кого самое свежее сообщение (выше индекс в sealedEnvelopes) — тот первый в списке
+        peersWithOrder.sort((a, b) => b.lastIdx - a.lastIdx);
+
+        const listEl = document.getElementById('dialogs-list');
+        listEl.innerHTML = '';
+
+        if (peersWithOrder.length === 0) {
+          listEl.innerHTML = '<div style="padding: 15px; color: #777; text-align: center;">Других пользователей пока нет.</div>';
+          return;
+        }
+
+        peersWithOrder.forEach(itemData => {
+          const peerUname = itemData.username;
+          const peerObj = users[peerUname];
+          const isSelected = peerUname === activePeer;
+          const hasChat = itemData.lastIdx !== -1;
+
+          const item = document.createElement('div');
+          item.className = 'dialog-item' + (isSelected ? ' active' : '');
+          item.onclick = () => selectPeer(peerUname);
+          item.innerHTML = `
+            <div class="post-mini-ava" style="width: 34px; height: 34px; font-size: 13px;">${getAvatarHTML(peerUname)}</div>
+            <div style="overflow: hidden;">
+              <div style="font-weight: bold; white-space: nowrap; text-overflow: ellipsis; overflow: hidden;">
+                ${escapeHTML(peerObj.fullName)}
+              </div>
+              <small>@${escapeHTML(peerUname)} ${hasChat ? '🔒' : ''}</small>
+            </div>
+          `;
+          listEl.appendChild(item);
+        });
+      }
+
+      async function selectPeer(peerUname) {
+        activePeer = peerUname;
+        history.replaceState(null, '', `messages.html?to=${peerUname}`);
+        await renderDialogs();
+        await renderMessages();
+      }
+
+      let lastRendered = '';
+
+      async function renderMessages() {
+        const chatBox = document.getElementById('chat-box');
+        const inputPanel = document.getElementById('chat-input-panel');
+
+        if (!activePeer || !users[activePeer]) {
+          inputPanel.style.display = 'none';
+          return;
+        }
+
+        const peerObj = users[activePeer];
+        document.getElementById('chat-header-title').innerHTML =
+            `Сквозной E2EE-чат с <a href="profile.html?u=${activePeer}">${escapeHTML(peerObj.fullName)}</a> (Sealed Sender 🔒)<span id="typing-status"></span>`;
+        inputPanel.style.display = 'block';
+
+        // Не расшифровываем и не перерисовываем чат, если в нём ничего не изменилось
+        const channel = await getSharedChannelCrypto(activePeer);
+        const own = channel ? sealedEnvelopes.filter(e => e.tag === channel.blindChannelTag) : [];
+        const signature = activePeer + ':' + own.length + ':' + (own.length ? own[own.length - 1].iv : '');
+        if (signature === lastRendered) return;
+
+        const dialogMsgs = await decryptDialogWith(activePeer);
+        lastRendered = signature;
+        chatBox.innerHTML = '';
+
+        if (dialogMsgs.length === 0) {
+          chatBox.innerHTML = `<div style="color: #777; text-align: center; padding: 30px;">Ключи согласованы. Напишите первое зашифрованное сообщение для ${escapeHTML(peerObj.fullName)}!</div>`;
+          return;
+        }
+
+        dialogMsgs.forEach(m => {
+          const isOwn = m.sender === currentUser;
+          const senderObj = users[m.sender] || { fullName: m.sender };
+          const formattedText = m.text ? formatTextWithLinks(m.text) : '';
+
+          const row = document.createElement('div');
+          row.className = 'vk-msg-row' + (isOwn ? ' own' : '');
+          row.innerHTML = `
+            <a href="profile.html?u=${m.sender}" class="post-mini-ava" style="width: 32px; height: 32px; font-size: 13px;">
+              ${getAvatarHTML(m.sender)}
+            </a>
+            <div style="flex: 1;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 2px;">
+                <a href="profile.html?u=${m.sender}" style="font-weight: bold;">${escapeHTML(senderObj.fullName)}</a>
+                <span style="color: #999; font-size: 10px;">${m.time}</span>
+              </div>
+              ${formattedText ? `<div style="white-space: pre-wrap;">${formattedText}</div>` : ''}
+              ${m.image ? `<img src="${m.image}" class="post-img">` : ''}
+            </div>
+          `;
+          chatBox.appendChild(row);
+        });
+
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+
+      window.previewPmFile = function() {
+        const file = document.getElementById('pm-image').files[0];
+        if (file) {
+          document.getElementById('pm-file-name').textContent = file.name;
+          document.getElementById('pm-file-preview').style.display = 'block';
+        }
+      };
+
+      window.clearPmFile = function() {
+        document.getElementById('pm-image').value = '';
+        document.getElementById('pm-file-preview').style.display = 'none';
+      };
+
+      let isSendingPm = false;
+
+      window.sendPrivateMessage = function() {
+        if (!activePeer || isSendingPm) return;
+
+        const input = document.getElementById('pm-input');
+        const fileInput = document.getElementById('pm-image');
+        const text = input.value.trim();
+        if (!text && !fileInput.files[0]) return;
+
+        // Блокируем повторную отправку и сразу очищаем поле
+        isSendingPm = true;
+        input.value = '';
+        if (typeof clearTypingSignal === 'function') clearTypingSignal(activePeer);
+
+        processImage(fileInput, 550, async (base64Img) => {
+          try {
+            clearPmFile();
+            await encryptAndSealMessage(activePeer, text, base64Img);
+            await renderDialogs();
+            await renderMessages();
+          } catch (err) {
+            alert('Ошибка отправки: ' + err.message);
+            input.value = text; // Возвращаем текст только если произошёл сбой
+          } finally {
+            isSendingPm = false;
+            input.focus();
+          }
+        });
+      };
+
+
+      window.onCloudSyncUpdate = async function() {
+        await renderDialogs();
+        if (activePeer) await renderMessages();
+      };
+            window.handleTypingInput = function() {
+        if (activePeer && document.getElementById('pm-input').value.trim().length > 0) {
+          sendTypingSignal(activePeer);
+        }
+      };
+
+      // Сбрасываем статус "печатает", как только сообщение отправлено
+      const origSend = window.sendPrivateMessage;
+      window.sendPrivateMessage = function() {
+        if (activePeer) clearTypingSignal(activePeer);
+        origSend();
+      };
+
+      // Проверяем статус набора собеседника каждые 1.2 секунды
+      setInterval(async () => {
+        if (!activePeer || document.hidden) return;
+        const statusEl = document.getElementById('typing-status');
+        if (!statusEl) return;
+
+        const isTyping = await checkPeerIsTyping(activePeer);
+        if (isTyping) {
+          statusEl.innerHTML = `<span class="typing-indicator">печатает...<span class="typing-dots"></span></span>`;
+        } else {
+          statusEl.innerHTML = '';
+        }
+      }, 1200);
+
+
+      await renderDialogs();
+      if (activePeer) await renderMessages();
+    })();
+  </script>
+</body>
+</html>

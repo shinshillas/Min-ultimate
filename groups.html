@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Группы</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content" id="groups-main"></div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (requireAuth()) {
+      renderLayout('groups');
+
+      const params = new URLSearchParams(window.location.search);
+      const activeGroupId = params.get('g');
+
+      if (activeGroupId && groups[activeGroupId]) {
+        SingleGroup(activeGroupId);
+      } else {
+        GroupsCatalog();
+      }
+
+      // 1. КАТАЛОГ ГРУПП И СОЗДАНИЕ НОВОЙ
+      function GroupsCatalog() {
+        const main = document.getElementById('groups-main');
+        const allGroups = Object.values(groups);
+
+        main.innerHTML = `
+          <div class="page-header">
+            <span>Сообщества (${allGroups.length})</span>
+            <a onclick="document.getElementById('new-group-box').style.display='block'" style="font-weight: normal;">+ Создать группу</a>
+          </div>
+
+          <div id="new-group-box" style="display: none; background: #f1f4f7; padding: 12px; border-bottom: 1px solid var(--vk-border);">
+            <div style="font-weight: bold; color: var(--vk-link); margin-bottom: 6px;">Создание нового сообщества</div>
+            <input type="text" id="grp-title" placeholder="Название группы (например: Мемы 2010)">
+            <textarea id="grp-desc" rows="2" placeholder="Описание сообщества..."></textarea>
+            <button type="button" class="vk-btn" onclick="createGroup()">Создать сообщество</button>
+            <button type="button" class="vk-btn-gray" onclick="document.getElementById('new-group-box').style.display='none'">Отмена</button>
+          </div>
+
+          <div id="groups-list"></div>
+        `;
+
+        const listEl = document.getElementById('groups-list');
+        if (allGroups.length === 0) {
+          listEl.innerHTML = '<div style="padding: 30px; text-align: center; color: #777;">Групп пока нет. Создайте первое сообщество!</div>';
+          return;
+        }
+
+        allGroups.forEach(g => {
+          const isMember = g.members.includes(currentUser);
+          const row = document.createElement('div');
+          row.className = 'person-row';
+          row.innerHTML = `
+            <a href="groups.html?g=${g.id}" class="post-mini-ava" style="width: 50px; height: 50px; font-size: 18px;">
+              ${escapeHTML(g.title[0].toUpperCase())}
+            </a>
+            <div class="person-info">
+              <div style="font-weight: bold; font-size: 12px;"><a href="groups.html?g=${g.id}">${escapeHTML(g.title)}</a></div>
+              <div style="color: #666; margin: 2px 0;">${escapeHTML(g.desc)}</div>
+              <div style="color: #888; font-size: 10px;">Участников: ${g.members.length}</div>
+            </div>
+            <div class="person-actions">
+              <a href="groups.html?g=${g.id}" class="vk-btn-gray">Открыть группу</a>
+              <button type="button" class="${isMember ? 'vk-btn-gray' : 'vk-btn'}" onclick="toggleGroupJoin('${g.id}')">
+                ${isMember ? 'Выйти из группы' : 'Вступить'}
+              </button>
+            </div>
+          `;
+          listEl.appendChild(row);
+        });
+      }
+
+      window.createGroup = function() {
+        const title = document.getElementById('grp-title').value.trim();
+        const desc = document.getElementById('grp-desc').value.trim() || 'Открытое сообщество min';
+        if (!title) return;
+
+        const id = 'club' + Date.now();
+        groups[id] = {
+          id: id,
+          title: title,
+          desc: desc,
+          owner: currentUser,
+          members: [currentUser],
+          posts: []
+        };
+        saveData('min_groups', groups);
+        window.location.href = `groups.html?g=${id}`;
+      };
+
+      window.toggleGroupJoin = function(gId) {
+        const g = groups[gId];
+        if (!g) return;
+        const idx = g.members.indexOf(currentUser);
+        if (idx === -1) g.members.push(currentUser);
+        else g.members.splice(idx, 1);
+
+        saveData('min_groups', groups);
+        if (activeGroupId) renderSingleGroup(gId);
+        else renderGroupsCatalog();
+      };
+
+      // 2. СТРАНИЦА КОНКРЕТНОЙ ГРУППЫ СО СТЕНОЙ
+      function renderSingleGroup(gId) {
+        const g = groups[gId];
+        const isMember = g.members.includes(currentUser);
+        const main = document.getElementById('groups-main');
+
+        main.innerHTML = `
+          <div class="page-header">
+            <span>${escapeHTML(g.title)}</span>
+            <a href="groups.html" style="font-weight: normal;">« ко всем группам</a>
+          </div>
+
+          <div class="profile-top">
+            <div class="avatar-box">
+              <div class="avatar-placeholder">${escapeHTML(g.title[0].toUpperCase())}</div>
+              <button type="button" class="${isMember ? 'vk-btn-gray' : 'vk-btn'}" style="width: 100%;" onclick="toggleGroupJoin('${gId}')">
+                ${isMember ? 'Вы участник (Выйти)' : 'Вступить в группу'}
+              </button>
+            </div>
+            <div class="profile-info">
+              <div class="profile-name">
+                <span>${escapeHTML(g.title)}</span>
+                <span style="color: #888; font-weight: normal; font-size: 10px;">Открытая группа</span>
+              </div>
+              <table class="info-table">
+                <tr><td class="info-label">Описание:</td><td>${escapeHTML(g.desc)}</td></tr>
+                <tr><td class="info-label">Создатель:</td><td><a href="profile.html?u=${g.owner}">@${escapeHTML(g.owner)}</a></td></tr>
+                <tr><td class="info-label">Участников:</td><td><b>${g.members.length}</b> чел.</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="wall-box">
+            <div class="vk-header-bar">Стена группы (${g.posts.length})</div>
+            ${isMember ? `
+              <div class="wall-form">
+                <textarea id="grp-post-text" rows="2" placeholder="Написать на стене сообщества..."></textarea>
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <label style="color: var(--vk-link); cursor: pointer;">
+                    📎 <span id="grp-file-lbl">Прикрепить фото</span>
+                    <input type="file" id="grp-post-img" accept="image/*" onchange="document.getElementById('grp-file-lbl').textContent = this.files[0]?.name || 'Прикрепить фото'">
+                  </label>
+                  <button type="button" class="vk-btn" onclick="publishGroupPost('${gId}')">Отправить</button>
+                </div>
+              </div>
+            ` : '<div style="color:#777; margin-bottom:10px;">Вступите в группу, чтобы публиковать записи на стене.</div>'}
+            <div id="grp-wall-list"></div>
+          </div>
+        `;
+
+        const wallEl = document.getElementById('grp-wall-list');
+        if (g.posts.length === 0) {
+          wallEl.innerHTML = '<div style="color:#777; text-align:center; padding:20px;">На стене группы пока нет записей.</div>';
+          return;
+        }
+
+        g.posts.forEach(p => {
+          const authorObj = users[p.author] || { fullName: p.author };
+          const canDelGroupPost = p.author === currentUser || g.owner === currentUser || (typeof isAdmin === 'function' && isAdmin());
+
+          const div = document.createElement('div');
+          div.className = 'wall-post';
+          div.innerHTML = `
+            <a href="profile.html?u=${p.author}" class="post-mini-ava">${getAvatarHTML(p.author)}</a>
+            <div class="post-body">
+              <div style="font-weight: bold;"><a href="profile.html?u=${p.author}">${escapeHTML(authorObj.fullName)}</a></div>
+              ${p.text ? `<div style="margin: 4px 0; white-space: pre-wrap;">${formatTextWithLinks(p.text)}</div>` : ''}
+              ${p.image ? `<img src="${p.image}" class="post-img">` : ''}
+              <div class="post-footer">
+                <span>${p.time}</span>
+                ${canDelGroupPost ? ` | <a onclick="deleteGroupPost('${gId}', ${p.id})">удалить</a>` : ''}
+              </div>
+            </div>
+          `;
+          wallEl.appendChild(div);
+        });
+      }
+
+      window.publishGroupPost = function(gId) {
+        const text = document.getElementById('g-post-text').value.trim();
+        const fileInput = document.getElementById('g-post-img');
+        if (!text && !fileInput.files[0]) return;
+
+        processImage(fileInput, 500, async (base64Img) => {
+          groups[gId].posts.unshift({
+            id: Date.now(),
+            author: currentUser,
+            text: text,
+            image: base64Img,
+            time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+          });
+          await saveData('min_groups', groups);
+          renderSingleGroup(gId);
+        });
+      };
+
+      window.deleteGroupPost = async function(gId, postId) {
+        if (!groups[gId]) return;
+        groups[gId].posts = groups[gId].posts.filter(p => p.id !== postId);
+        await saveData('min_groups', groups);
+        renderSingleGroup(gId);
+      };
+    }
+  </script>
+</body>
+</html>
+

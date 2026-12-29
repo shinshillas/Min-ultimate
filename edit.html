@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Редактирование страницы</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <span>Редактирование моей страницы</span>
+        <a href="profile.html" style="font-weight: normal;">вернуться к странице »</a>
+      </div>
+
+      <div style="padding: 15px 20px; max-width: 480px;">
+        <!-- БЛОК 1: АНКЕТА И ЮЗЕРНЕЙМ -->
+        <div class="vk-header-bar">Основная информация и юзернейм</div>
+
+        <label>Имя и Фамилия:</label>
+        <input type="text" id="edit-fullname">
+
+        <label>Юзернейм (@username):</label>
+        <input type="text" id="edit-username">
+        <div id="uname-hint" style="font-size: 10px; color: #777; margin: -4px 0 8px 0;"></div>
+
+        <label>Статус (под именем):</label>
+        <input type="text" id="edit-status">
+
+        <label>День рождения:</label>
+        <input type="text" id="edit-birthday" placeholder="Например: 15 мая 1998 г.">
+
+        <label>Родной город:</label>
+        <input type="text" id="edit-city" placeholder="Например: Москва">
+
+        <label>О себе:</label>
+        <textarea id="edit-about" rows="3"></textarea>
+
+        <div class="vk-header-bar" style="margin-top: 10px;">Фотография профиля (Аватар)</div>
+        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
+          <div class="post-mini-ava" id="preview-ava" style="width: 50px; height: 50px;"></div>
+          <div>
+            <label class="vk-btn-gray">
+              Выбрать файл
+              <input type="file" id="edit-avatar" accept="image/*" onchange="previewNewAvatar()">
+            </label>
+            <button type="button" class="vk-btn-gray" onclick="removeAvatar()">Удалить фото</button>
+          </div>
+        </div>
+
+        <button type="button" class="vk-btn" onclick="saveProfile()">Сохранить изменения</button>
+        <span id="save-msg" style="margin-left: 10px; color: #2a7a2a; font-weight: bold;"></span>
+        <p id="edit-error" style="color: #b00; margin-top: 8px;"></p>
+
+        <!-- БЛОК 2: СМЕНА ПАРОЛЯ С ПЕРЕШИФРОВКОЙ E2EE-КЛЮЧА -->
+        <div class="vk-header-bar" style="margin-top: 20px;">Изменение пароля (с перешифровкой ключей)</div>
+        <label>Текущий пароль:</label>
+        <input type="password" id="old-pass" placeholder="Введите старый пароль">
+
+        <label>Новый пароль (минимум 4 символа):</label>
+        <input type="password" id="new-pass" placeholder="Новый пароль">
+
+        <label>Повторите новый пароль:</label>
+        <input type="password" id="new-pass-confirm" placeholder="Повторите новый пароль">
+
+        <button type="button" class="vk-btn" onclick="changeAccountPassword()">Изменить пароль</button>
+        <span id="pass-msg" style="margin-left: 10px; color: #2a7a2a; font-weight: bold;"></span>
+        <p id="pass-error" style="color: #b00; margin-top: 8px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (requireAuth()) {
+      renderLayout('edit');
+      const u = users[currentUser];
+      let pendingAvatar = u.avatar;
+
+      document.getElementById('edit-fullname').value = u.fullName;
+      document.getElementById('edit-username').value = u.username;
+      document.getElementById('edit-status').value = u.status;
+      document.getElementById('edit-birthday').value = u.birthday;
+      document.getElementById('edit-city').value = u.city;
+      document.getElementById('edit-about').value = u.about;
+      document.getElementById('preview-ava').innerHTML = getAvatarHTML(currentUser);
+
+      // Администратор @min не может случайно сменить свой системный ник админа
+      if (currentUser === 'min') {
+        document.getElementById('edit-username').disabled = true;
+        document.getElementById('uname-hint').textContent = 'Юзернейм @min закреплён за администратором системы.';
+      }
+
+      window.previewNewAvatar = function() {
+        const input = document.getElementById('edit-avatar');
+        processImage(input, 200, (base64) => {
+          if (base64) {
+            pendingAvatar = base64;
+            document.getElementById('preview-ava').innerHTML = `<img src="${base64}">`;
+          }
+        });
+      };
+
+      window.removeAvatar = function() {
+        pendingAvatar = null;
+        document.getElementById('preview-ava').textContent = u.fullName[0].toUpperCase();
+      };
+
+      // Сохранение профиля и смена @username
+      window.saveProfile = async function() {
+        const newUname = normalizeUsername(document.getElementById('edit-username').value);
+        const fullName = document.getElementById('edit-fullname').value.trim();
+        const errEl = document.getElementById('edit-error');
+        const okEl = document.getElementById('save-msg');
+        errEl.textContent = '';
+        okEl.textContent = '';
+
+        if (!fullName || !isValidUsername(newUname)) {
+          errEl.textContent = 'Проверьте корректность имени и @username (латиница, цифры, _).';
+          return;
+        }
+
+        if (newUname !== currentUser && users[newUname]) {
+          errEl.textContent = `Юзернейм @${newUname} уже занят другим пользователем!`;
+          return;
+        }
+
+        const updatedObj = {
+          ...users[currentUser],
+          username: newUname,
+          fullName: fullName,
+          status: document.getElementById('edit-status').value.trim(),
+          birthday: document.getElementById('edit-birthday').value.trim() || 'Не указан',
+          city: document.getElementById('edit-city').value.trim() || 'Не указан',
+          about: document.getElementById('edit-about').value.trim() || 'Информация не заполнена',
+          avatar: pendingAvatar
+        };
+
+        // Если юзернейм изменился — мигрируем все связи в базе на новый @username
+        if (newUname !== currentUser) {
+          await loadHeavy();
+          delete users[currentUser];
+          users[newUname] = updatedObj;
+
+          posts.forEach(p => {
+            if (p.author === currentUser) p.author = newUname;
+            if (p.wallOwner === currentUser) p.wallOwner = newUname;
+          });
+          friendLinks.forEach(f => {
+            if (f.from === currentUser) f.from = newUname;
+            if (f.to === currentUser) f.to = newUname;
+          });
+
+          let feedItems = heavyList('min_feed_items');
+          feedItems.forEach(i => { if (i.author === currentUser) i.author = newUname; });
+
+          saveData('min_posts', posts);
+          saveData('min_friends', friendLinks);
+          saveData('min_feed_items', feedItems);
+
+          currentUser = newUname;
+          sessionStorage.setItem('min_current_user', currentUser);
+        } else {
+          users[currentUser] = updatedObj;
+        }
+
+        saveData('min_users', users);
+        okEl.textContent = '✔ Изменения сохранены!';
+        renderLayout('edit');
+      };
+
+      // Смена пароля с сохранением доступа ко всем старым зашифрованным чатам
+      window.changeAccountPassword = async function() {
+        const oldPass = document.getElementById('old-pass').value.trim();
+        const newPass = document.getElementById('new-pass').value.trim();
+        const confirmPass = document.getElementById('new-pass-confirm').value.trim();
+        const errEl = document.getElementById('pass-error');
+        const okEl = document.getElementById('pass-msg');
+        errEl.textContent = '';
+        okEl.textContent = '';
+
+        if (!oldPass || newPass.length < 4) {
+          errEl.textContent = 'Введите старый пароль и новый (минимум 4 символа).';
+          return;
+        }
+        if (newPass !== confirmPass) {
+          errEl.textContent = 'Новые пароли не совпадают.';
+          return;
+        }
+
+        const userRecord = users[currentUser];
+        const oldCheck = await deriveMasterKey(oldPass, userRecord.salt);
+        if (oldCheck.authHash !== userRecord.authHash) {
+          errEl.textContent = 'Неверный текущий пароль.';
+          return;
+        }
+
+        // Генерируем новую соль и новый мастер-ключ, но перешифровываем ИМ старый приватный ключ
+        const newSalt = bufToB64(crypto.getRandomValues(new Uint8Array(16)));
+        const newMaster = await deriveMasterKey(newPass, newSalt);
+        const currentPrivRaw = sessionStorage.getItem('min_priv_jwk');
+
+        let newEncryptedPriv;
+        if (!hasSubtle || JSON.parse(currentPrivRaw).fallbackPriv) {
+          const privSecret = JSON.parse(currentPrivRaw).fallbackPriv;
+          newEncryptedPriv = {
+            iv: 'fb',
+            data: bufToB64(fallbackXorStream(enc.encode(privSecret), newMaster.aesKey))
+          };
+        } else {
+          const iv = crypto.getRandomValues(new Uint8Array(12));
+          const cipher = await crypto.subtle.encrypt(
+            { name: 'AES-GCM', iv },
+            newMaster.aesKey,
+            enc.encode(currentPrivRaw)
+          );
+          newEncryptedPriv = { iv: bufToB64(iv), data: bufToB64(cipher) };
+
+          const exportedMaster = await crypto.subtle.exportKey('raw', newMaster.aesKey);
+          sessionStorage.setItem('min_master_raw', bufToB64(exportedMaster));
+        }
+
+        userRecord.salt = newSalt;
+        userRecord.authHash = newMaster.authHash;
+        userRecord.encryptedPrivateKey = newEncryptedPriv;
+
+        saveData('min_users', users);
+
+        document.getElementById('old-pass').value = '';
+        document.getElementById('new-pass').value = '';
+        document.getElementById('new-pass-confirm').value = '';
+        okEl.textContent = '✔ Пароль успешно изменён, ключи E2EE перешифрованы!';
+      };
+    }
+  </script>
+</body>
+</html>

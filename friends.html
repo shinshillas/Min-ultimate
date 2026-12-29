@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Мои Друзья</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <span>Мои Друзья</span>
+        <a href="people.html" style="font-weight: normal;">Найти новых друзей »</a>
+      </div>
+
+      <!-- Вкладки -->
+      <div style="display: flex; background: #f1f4f7; border-bottom: 1px solid var(--vk-border); padding: 6px 12px 0 12px; gap: 6px;">
+        <div id="tab-all" onclick="switchFriendsTab('all')" style="padding: 5px 12px; background: #fff; border: 1px solid var(--vk-border); border-bottom: none; font-weight: bold; cursor: pointer; margin-bottom: -1px;">
+          Все друзья (<span id="cnt-friends">0</span>)
+        </div>
+        <div id="tab-req" onclick="switchFriendsTab('req')" style="padding: 5px 12px; color: var(--vk-link); cursor: pointer;">
+          Заявки в друзья (<span id="cnt-req">0</span>)
+        </div>
+      </div>
+
+      <div id="friends-container"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (requireAuth()) {
+      renderLayout('friends');
+      let currentTab = 'all';
+
+      window.switchFriendsTab = function(tab) {
+        currentTab = tab;
+        const tAll = document.getElementById('tab-all');
+        const tReq = document.getElementById('tab-req');
+
+        if (tab === 'all') {
+          tAll.style.cssText = 'padding: 5px 12px; background: #fff; border: 1px solid var(--vk-border); border-bottom: none; font-weight: bold; cursor: pointer; margin-bottom: -1px;';
+          tReq.style.cssText = 'padding: 5px 12px; color: var(--vk-link); cursor: pointer;';
+        } else {
+          tReq.style.cssText = 'padding: 5px 12px; background: #fff; border: 1px solid var(--vk-border); border-bottom: none; font-weight: bold; cursor: pointer; margin-bottom: -1px;';
+          tAll.style.cssText = 'padding: 5px 12px; color: var(--vk-link); cursor: pointer;';
+        }
+        renderFriends();
+      };
+
+      window.acceptRequest = function(fromUser) {
+        const link = friendLinks.find(f => f.from === fromUser && f.to === currentUser && f.status === 'pending');
+        if (link) {
+          link.status = 'accepted';
+          saveData('min_friends', friendLinks);
+          renderLayout('friends');
+          renderFriends();
+        }
+      };
+
+      window.removeFriend = function(otherUser) {
+        friendLinks = friendLinks.filter(f =>
+          !((f.from === currentUser && f.to === otherUser) || (f.from === otherUser && f.to === currentUser))
+        );
+        saveData('min_friends', friendLinks);
+        renderLayout('friends');
+        renderFriends();
+      };
+
+      function renderFriends() {
+        const acceptedLinks = friendLinks.filter(f =>
+          f.status === 'accepted' && (f.from === currentUser || f.to === currentUser)
+        );
+        const friendsUsernames = acceptedLinks.map(f => f.from === currentUser ? f.to : f.from).filter(u => users[u]);
+
+        const incomingLinks = friendLinks.filter(f => f.to === currentUser && f.status === 'pending' && users[f.from]);
+
+        document.getElementById('cnt-friends').textContent = friendsUsernames.length;
+        document.getElementById('cnt-req').textContent = incomingLinks.length;
+
+        const container = document.getElementById('friends-container');
+        container.innerHTML = '';
+
+        if (currentTab === 'all') {
+          if (friendsUsernames.length === 0) {
+            container.innerHTML = '<div style="padding: 30px; text-align: center; color: #777;">У Вас пока нет друзей. Перейдите в раздел <a href="people.html">«Люди и поиск»</a>, чтобы добавить знакомых.</div>';
+            return;
+          }
+          friendsUsernames.forEach(uname => {
+            const u = users[uname];
+            const row = document.createElement('div');
+            row.className = 'person-row';
+            row.innerHTML = `
+              <a href="profile.html?u=${uname}" class="post-mini-ava" style="width: 50px; height: 50px; font-size: 18px;">${getAvatarHTML(uname)}</a>
+              <div class="person-info">
+                <div style="font-weight: bold;"><a href="profile.html?u=${uname}">${escapeHTML(u.fullName)}</a> <span style="color:#888;font-weight:normal;">@${escapeHTML(uname)}</span></div>
+                <div style="color: #666;">Город: ${escapeHTML(u.city)}</div>
+              </div>
+              <div class="person-actions">
+                <a href="messages.html?to=${uname}" class="vk-btn" style="text-align:center;">Написать сообщение</a>
+                <a onclick="removeFriend('${uname}')" style="color: #888; text-align: center; font-size: 10px;">убрать из друзей</a>
+              </div>
+            `;
+            container.appendChild(row);
+          });
+        } else {
+          if (incomingLinks.length === 0) {
+            container.innerHTML = '<div style="padding: 30px; text-align: center; color: #777;">Новых заявок в друзья нет.</div>';
+            return;
+          }
+          incomingLinks.forEach(req => {
+            const u = users[req.from];
+            const row = document.createElement('div');
+            row.className = 'person-row';
+            row.innerHTML = `
+              <a href="profile.html?u=${req.from}" class="post-mini-ava" style="width: 50px; height: 50px; font-size: 18px;">${getAvatarHTML(req.from)}</a>
+              <div class="person-info">
+                <div style="font-weight: bold;"><a href="profile.html?u=${req.from}">${escapeHTML(u.fullName)}</a> хочет добавить Вас в друзья</div>
+                <div style="color: #666;">@${escapeHTML(req.from)} • ${escapeHTML(u.city)}</div>
+              </div>
+              <div class="person-actions">
+                <button type="button" class="vk-btn" onclick="acceptRequest('${req.from}')">Принять заявку</button>
+                <a onclick="removeFriend('${req.from}')" style="color: #888; text-align: center; font-size: 10px;">отклонить</a>
+              </div>
+            `;
+            container.appendChild(row);
+          });
+        }
+      }
+
+      renderFriends();
+    }
+  </script>
+</body>
+</html>

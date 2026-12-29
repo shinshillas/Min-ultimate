@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Поиск людей</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <span>Люди в сети min</span>
+        <span id="people-count" style="font-weight: normal; color: #777;">0 человек</span>
+      </div>
+
+      <div style="background: #f1f1f1; padding: 10px 12px; border-bottom: 1px solid var(--vk-border);">
+        <input type="text" id="search-input" style="margin: 0;" placeholder="Введите имя, @username или город для поиска..." oninput="renderPeople()">
+      </div>
+
+      <div id="people-list"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (requireAuth()) {
+      renderLayout('people');
+
+      window.handleBan = function(uname) {
+        adminToggleBan(uname);
+        renderPeople();
+      };
+
+      window.handleDelete = async function(uname) {
+        if (await adminDeleteUser(uname)) {
+          renderPeople();
+        }
+      };
+
+      function renderPeople() {
+        const query = document.getElementById('search-input').value.trim().toLowerCase().replace(/^@/, '');
+        const allUsers = Object.values(users);
+
+        const filtered = allUsers.filter(u =>
+          u.fullName.toLowerCase().includes(query) ||
+          u.username.toLowerCase().includes(query) ||
+          (u.city && u.city.toLowerCase().includes(query))
+        );
+
+        document.getElementById('people-count').textContent = `Найдено: ${filtered.length}`;
+        const container = document.getElementById('people-list');
+        container.innerHTML = '';
+
+        if (filtered.length === 0) {
+          container.innerHTML = '<div style="padding: 25px; text-align: center; color: #777;">По Вашему запросу никого не найдено.</div>';
+          return;
+        }
+
+        filtered.forEach(u => {
+          const isMe = u.username === currentUser;
+          const bannedBadge = u.isBanned
+            ? '<span style="background:#b00; color:#fff; padding:1px 5px; border-radius:2px; font-size:10px; margin-left:5px;">ЗАБАНЕН</span>'
+            : '';
+
+          let adminControls = '';
+          if (typeof isAdmin === 'function' && isAdmin() && !isMe && u.username !== 'min') {
+            adminControls = `
+              <button type="button" class="vk-btn-gray" style="margin-top:4px; color:#900;" onclick="handleBan('${u.username}')">
+                ${u.isBanned ? 'Разбанить' : 'Забанить'}
+              </button>
+              <a onclick="handleDelete('${u.username}')" style="color:#b00; text-align:center; font-size:10px; margin-top:2px;">
+                удалить аккаунт
+              </a>
+            `;
+          }
+
+          const row = document.createElement('div');
+          row.className = 'person-row';
+          if (u.isBanned) row.style.background = '#fff5f5';
+          row.innerHTML = `
+            <a href="profile.html?u=${u.username}" class="post-mini-ava" style="width: 55px; height: 55px; font-size: 20px;">
+              ${getAvatarHTML(u.username)}
+            </a>
+            <div class="person-info">
+              <div style="font-weight: bold; font-size: 12px;">
+                <a href="profile.html?u=${u.username}">${escapeHTML(u.fullName)}</a>
+                <span style="color: #777; font-weight: normal;">@${escapeHTML(u.username)}</span>
+                ${bannedBadge}
+              </div>
+              <div style="color: #666; margin: 2px 0;">Город: ${escapeHTML(u.city)}</div>
+              <div style="color: #888; font-style: italic;">${escapeHTML(u.status)}</div>
+            </div>
+            <div class="person-actions">
+              <a href="profile.html?u=${u.username}" class="vk-btn-gray">Открыть страницу</a>
+              ${!isMe ? `<a href="messages.html?to=${u.username}" class="vk-btn" style="text-align:center;">Написать сообщение</a>` : '<span style="color:#888; text-align:center;">Это Вы</span>'}
+              ${adminControls}
+            </div>
+          `;
+          container.appendChild(row);
+        });
+      }
+
+      renderPeople();
+    }
+  </script>
+</body>
+</html>

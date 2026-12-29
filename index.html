@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Добро пожаловать</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="index.html" class="vk-logo"><span>min</span> минималистичная сеть</a>
+      <div class="top-links">
+        <a href="rules.html">правила и безопасность</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrapper" style="gap: 15px;">
+    <!-- Вход -->
+    <div style="width: 220px; background: var(--vk-bg); border: 1px solid var(--vk-border); padding: 12px;">
+      <div class="vk-header-bar">Вход в min</div>
+      <label>Юзернейм (@username):</label>
+      <input type="text" id="login-username" placeholder="min" autocomplete="off">
+      <label>Пароль:</label>
+      <input type="password" id="login-password" placeholder="••••••" autocomplete="off" onkeypress="if(event.key==='Enter') loginUser()">
+      <button type="button" class="vk-btn" style="width: 100%;" onclick="loginUser()">Войти</button>
+      <p id="login-error" style="color: #b00; margin-top: 8px;"></p>
+    </div>
+
+    <!-- Регистрация -->
+    <div style="flex: 1; border: 1px solid var(--vk-border); padding: 15px 20px;">
+      <div class="vk-header-bar">Регистрация нового аккаунта</div>
+      <p><b>min</b> — сеть для быстрого общения. Выберите себе уникальный юзернейм, по которому Вас смогут найти другие люди.</p>
+
+      <div style="max-width: 340px; margin-top: 12px;">
+        <label>Придумайте уникальный <b>@username</b> (латиница, цифры, _):</label>
+        <input type="text" id="reg-username" placeholder="например: min" autocomplete="off" oninput="checkUsernameAvailability()">
+        <div id="uname-status" style="margin: -4px 0 8px 0; font-size: 10px;"></div>
+
+        <label>Имя и Фамилия:</label>
+        <input type="text" id="reg-fullname" placeholder="Имя Фамилия" autocomplete="off">
+
+        <label>Пароль:</label>
+        <input type="password" id="reg-password" placeholder="Минимум 4 символа" autocomplete="new-password" onkeypress="if(event.key==='Enter') registerUser()">
+
+        <button type="button" class="vk-btn" onclick="registerUser()">Занять юзернейм и зарегистрироваться</button>
+        <p id="reg-error" style="color: #b00; margin-top: 8px;"></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (typeof currentUser !== 'undefined' && currentUser && users[currentUser] && sessionStorage.getItem('min_priv_jwk')) {
+      window.location.replace('profile.html');
+    }
+
+    // Подтягиваем актуальный список занятых ников сразу при открытии страницы
+    if (typeof syncFromCloud === 'function') {
+      syncFromCloud();
+    }
+
+    function checkUsernameAvailability() {
+      const uname = normalizeUsername(document.getElementById('reg-username').value);
+      const statusEl = document.getElementById('uname-status');
+
+      if (!uname) { statusEl.textContent = ''; return; }
+      if (!isValidUsername(uname)) {
+        statusEl.style.color = '#b00';
+        statusEl.textContent = 'Только латинские буквы, цифры и _ (от 3 до 20 символов).';
+        return;
+      }
+      if (users[uname]) {
+        statusEl.style.color = '#b00';
+        statusEl.textContent = '✖ Юзернейм @' + uname + ' уже занят!';
+      } else {
+        statusEl.style.color = '#2a7a2a';
+        statusEl.textContent = '✔ Юзернейм @' + uname + ' свободен!';
+      }
+    }
+
+    async function registerUser() {
+      const errEl = document.getElementById('reg-error');
+      try {
+        const uname = normalizeUsername(document.getElementById('reg-username').value);
+        const fullName = document.getElementById('reg-fullname').value.trim();
+        const password = document.getElementById('reg-password').value.trim();
+
+        if (!isValidUsername(uname)) { errEl.style.color = '#b00'; errEl.textContent = 'Некорректный формат юзернейма.'; return; }
+        if (!fullName || password.length < 4) { errEl.style.color = '#b00'; errEl.textContent = 'Укажите имя и пароль (от 4 символов).'; return; }
+
+        errEl.style.color = '#2b587a';
+        errEl.textContent = 'Синхронизация с облачной базой...';
+        if (typeof syncFromCloud === 'function') {
+          await syncFromCloud();
+        }
+
+        if (users[uname]) {
+          errEl.style.color = '#b00';
+          errEl.textContent = 'Юзернейм @' + uname + ' уже занят другим пользователем!';
+          return;
+        }
+
+        errEl.textContent = 'Генерация ключей E2EE и сохранение в облако...';
+
+        const salt = bufToB64(crypto.getRandomValues(new Uint8Array(16)));
+        const { aesKey, authHash } = await deriveMasterKey(password, salt);
+        if (hasSubtle) {
+          const exportedMaster = await crypto.subtle.exportKey('raw', aesKey);
+          sessionStorage.setItem('min_master_raw', bufToB64(exportedMaster));
+        }
+
+        const { publicJwk, encryptedPrivateKey } = await generateE2EEKeyPair(aesKey);
+
+        users[uname] = {
+          username: uname,
+          salt: salt,
+          authHash: authHash,
+          publicJwk: publicJwk,
+          encryptedPrivateKey: encryptedPrivateKey,
+          fullName: fullName,
+          status: uname === 'min' ? 'Администратор сети min 🛡️' : 'Защищённый профиль min 🔒',
+          birthday: 'Не указан',
+          city: 'Не указан',
+          about: 'Информация не заполнена',
+          avatar: null,
+          isBanned: false
+        };
+
+                const newUserObj = {
+          username: uname,
+          salt: salt,
+          authHash: authHash,
+          publicJwk: publicJwk,
+          encryptedPrivateKey: encryptedPrivateKey,
+          fullName: fullName,
+          status: uname === 'min' ? 'Администратор сети min 🛡️' : 'Защищённый профиль min 🔒',
+          birthday: 'Не указан',
+          city: 'Не указан',
+          about: 'Информация не заполнена',
+          avatar: null,
+          isBanned: false
+        };
+
+        const regRes = await fetch(`${FIREBASE_URL}/min_users/${uname}.json`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newUserObj)
+        });
+
+        if (!regRes.ok) {
+          errEl.style.color = '#b00';
+          errEl.textContent = '✖ Ошибка: юзернейм @' + uname + ' уже занят в базе!';
+          return;
+        }
+
+        users[uname] = newUserObj;
+        sessionStorage.setItem('min_users', JSON.stringify(users));
+        sessionStorage.setItem('min_current_user', uname);
+        window.location.replace('profile.html');
+      } catch (err) {
+        errEl.style.color = '#b00';
+        errEl.textContent = 'Ошибка: ' + err.message;
+      }
+    }
+
+    async function loginUser() {
+      const errEl = document.getElementById('login-error');
+      try {
+        const uname = normalizeUsername(document.getElementById('login-username').value);
+        const password = document.getElementById('login-password').value.trim();
+
+        errEl.style.color = '#2b587a';
+        errEl.textContent = 'Подключение к облачной базе...';
+        if (typeof syncFromCloud === 'function') {
+          await syncFromCloud();
+        }
+
+        const u = users[uname];
+        if (!u || !u.salt) {
+          errEl.style.color = '#b00';
+          errEl.textContent = 'Пользователь не найден в общей базе.';
+          return;
+        }
+
+        if (u.isBanned && uname !== 'min') {
+          errEl.style.color = '#b00';
+          errEl.textContent = 'Аккаунт заблокирован администратором @min.';
+          return;
+        }
+
+        errEl.textContent = 'Расшифровка ключей...';
+
+        const { aesKey, authHash } = await deriveMasterKey(password, u.salt);
+        if (authHash !== u.authHash) {
+          errEl.style.color = '#b00';
+          errEl.textContent = 'Неверный пароль.';
+          return;
+        }
+
+        if (hasSubtle) {
+          const exportedMaster = await crypto.subtle.exportKey('raw', aesKey);
+          sessionStorage.setItem('min_master_raw', bufToB64(exportedMaster));
+        }
+
+        await unlockPrivateKey(u.encryptedPrivateKey, aesKey);
+        sessionStorage.setItem('min_current_user', uname);
+        window.location.replace('profile.html');
+      } catch (err) {
+        errEl.style.color = '#b00';
+        errEl.textContent = 'Ошибка входа: ' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
+

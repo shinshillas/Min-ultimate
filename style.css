@@ -1,0 +1,561 @@
+:root {
+  --vk-blue: #4c75a3;
+  --vk-link: #2b587a;
+  --vk-bg: #f7f7f7;
+  --vk-border: #dae1e8;
+}
+
+* {
+  box-sizing: border-box;
+  font-family: Tahoma, Verdana, Arial, sans-serif;
+}
+
+body {
+  margin: 0;
+  background-color: #ffffff;
+  color: #000000;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+a {
+  color: var(--vk-link);
+  text-decoration: none;
+  cursor: pointer;
+}
+a:hover { text-decoration: underline; }
+
+/* Верхняя синяя шапка */
+.top-bar {
+  background: linear-gradient(to bottom, #5479a3 0%, #446890 100%);
+  height: 40px;
+  border-bottom: 1px solid #355273;
+  display: flex;
+  justify-content: center;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.top-bar-inner {
+  width: 100%;
+  max-width: 790px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+}
+
+.vk-logo {
+  color: #ffffff;
+  font-weight: bold;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  text-decoration: none !important;
+}
+.vk-logo span {
+  background: #fff;
+  color: var(--vk-blue);
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 13px;
+}
+
+.top-links {
+  display: flex;
+  gap: 15px;
+}
+.top-links a {
+  color: #e1e7ed;
+  font-weight: bold;
+}
+.top-links a:hover { color: #fff; text-decoration: none; }
+
+/* Сетка страницы */
+.wrapper {
+  width: 100%;
+  max-width: 790px;
+  margin: 0 auto;
+  padding: 12px 10px;
+  display: flex;
+  gap: 12px;
+}
+
+/* Левое меню */
+.left-menu {
+  width: 145px;
+  flex-shrink: 0;
+}
+.left-menu ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.left-menu li a {
+  display: block;
+  padding: 4px 6px;
+  color: var(--vk-link);
+  border-radius: 2px;
+}
+.left-menu li a:hover {
+  background: #e1e7ed;
+  text-decoration: none;
+}
+.left-menu li.active a {
+  background: #5e81a8;
+  color: #fff;
+  font-weight: bold;
+}
+.menu-divider {
+  border-top: 1px solid #e7eaed;
+  margin: 6px 0;
+}
+
+/* Правый основной блок */
+.main-content {
+  flex: 1;
+  border: 1px solid var(--vk-border);
+  background: #fff;
+  min-height: 520px;
+}
+
+.page-header {
+  background: #e9edf1;
+  border-bottom: 1px solid var(--vk-border);
+  padding: 6px 10px;
+  font-weight: bold;
+  color: var(--vk-link);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.vk-header-bar {
+  background: #e1e7ed;
+  color: var(--vk-link);
+  font-weight: bold;
+  padding: 5px 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #cbd5e0;
+}
+
+/* Поля и кнопки */
+input[type="text"], input[type="password"], textarea, select {
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid #c0cad5;
+  font-size: 11px;
+  background: #fff;
+  outline: none;
+  margin-bottom: 8px;
+}
+input:focus, textarea:focus { border-color: #7b95b3; }
+
+.vk-btn {
+  background: linear-gradient(to bottom, #6689b0 0%, #4e729a 100%);
+  border: 1px solid #3c5a7b;
+  border-radius: 3px;
+  color: #fff;
+  font-size: 11px;
+  padding: 5px 14px;
+  cursor: pointer;
+  text-shadow: 0 1px 0 #3b597a;
+}
+.vk-btn:hover { background: linear-gradient(to bottom, #7295bc 0%, #577ca4 100%); }
+
+.vk-btn-gray {
+  background: linear-gradient(to bottom, #f5f5f5 0%, #e1e1e1 100%);
+  border: 1px solid #c4c4c4;
+  border-radius: 3px;
+  color: #333;
+  font-size: 11px;
+  padding: 4px 12px;
+  cursor: pointer;
+  display: inline-block;
+  text-align: center;
+}
+.vk-btn-gray:hover { background: #eaeaea; text-decoration: none; }
+
+/* Профиль и стена */
+.profile-top {
+  display: flex;
+  gap: 15px;
+  padding: 12px;
+  border-bottom: 1px solid var(--vk-border);
+}
+.avatar-box {
+  width: 140px;
+  flex-shrink: 0;
+  text-align: center;
+}
+.avatar-placeholder {
+  width: 140px;
+  height: 140px;
+  background: #e1e7ed;
+  border: 1px solid #cbd5e0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--vk-link);
+  font-size: 42px;
+  font-weight: bold;
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+.avatar-placeholder img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.profile-info { flex: 1; }
+.profile-name {
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--vk-link);
+  border-bottom: 1px solid #e7eaed;
+  padding-bottom: 4px;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+}
+.status-line {
+  color: #555;
+  margin-bottom: 10px;
+  padding: 3px 5px;
+  background: #f7f7f7;
+  border: 1px dashed #ddd;
+}
+.info-table { width: 100%; border-collapse: collapse; }
+.info-table td { padding: 3px 0; vertical-align: top; }
+.info-label { width: 130px; color: #777; }
+
+/* Посты */
+.wall-box { padding: 10px 12px; }
+.wall-form {
+  background: #f1f1f1;
+  border: 1px solid #d9dfe6;
+  padding: 8px;
+  margin-bottom: 12px;
+}
+.wall-post {
+  border-bottom: 1px solid #e7eaed;
+  padding: 10px 0;
+  display: flex;
+  gap: 10px;
+}
+.post-mini-ava {
+  width: 40px;
+  height: 40px;
+  background: #d8e0e8;
+  color: var(--vk-link);
+  font-weight: bold;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid #c3ced9;
+  overflow: hidden;
+}
+.post-mini-ava img { width: 100%; height: 100%; object-fit: cover; }
+.post-body { flex: 1; }
+.post-img {
+  max-width: 100%;
+  max-height: 300px;
+  border: 1px solid #ccc;
+  padding: 2px;
+  margin: 6px 0;
+  display: block;
+}
+.post-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #888;
+  font-size: 10px;
+  margin-top: 4px;
+}
+.vk-like-btn {
+  background: #eef2f6;
+  border: 1px solid #d3dce5;
+  color: var(--vk-link);
+  padding: 2px 7px;
+  border-radius: 2px;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: bold;
+}
+.vk-like-btn.liked { background: #d5e0ec; border-color: #a9bed4; }
+
+/* Карточки людей в поиске */
+.person-row {
+  display: flex;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid #e7eaed;
+  align-items: center;
+}
+.person-info { flex: 1; }
+.person-actions { display: flex; flex-direction: column; gap: 4px; width: 130px; }
+
+/* Личные чаты */
+.chat-layout {
+  display: flex;
+  height: 500px;
+}
+.dialogs-list {
+  width: 210px;
+  border-right: 1px solid var(--vk-border);
+  overflow-y: auto;
+  background: #f9fafb;
+}
+.dialog-item {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  border-bottom: 1px solid #e7eaed;
+  cursor: pointer;
+  align-items: center;
+}
+.dialog-item:hover { background: #eef2f6; }
+.dialog-item.active { background: #5e81a8; color: #fff; }
+.dialog-item.active small { color: #dce6f2; }
+
+.chat-area {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.chat-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+}
+.vk-msg-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border-bottom: 1px solid #f0f2f5;
+}
+.vk-msg-row.own { background: #f5f8fb; }
+.chat-bottom-panel {
+  background: #f1f1f1;
+  border-top: 1px solid var(--vk-border);
+  padding: 8px;
+}
+input[type="file"] { display: none; }
+/* Система рейтинга (+ / -) в стиле старого ВК */
+.rating-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #eef2f6;
+  border: 1px solid #d3dce5;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+.rate-btn {
+  background: #fff;
+  border: 1px solid #c0cad5;
+  color: var(--vk-link);
+  font-weight: bold;
+  cursor: pointer;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 15px;
+}
+.rate-btn:hover { background: #e1e7ed; }
+.rate-btn.active-plus { background: #4c75a3; color: #fff; border-color: #3b5d83; }
+.rate-btn.active-minus { background: #a84c4c; color: #fff; border-color: #833b3b; }
+.rating-score { font-weight: bold; min-width: 16px; text-align: center; }
+.score-pos { color: #2a7a2a; }
+.score-neg { color: #b00; }
+.score-zero { color: #666; }
+/* Комментарии под постами в стиле старого ВК */
+.comments-wrap {
+  margin-top: 8px;
+  background: #f7f9fb;
+  border-top: 1px solid #e1e7ed;
+  padding: 6px 8px;
+}
+.comment-item {
+  display: flex;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid #ebeff4;
+}
+.comment-item:last-of-type {
+  border-bottom: none;
+}
+.comment-body {
+  flex: 1;
+  font-size: 11px;
+}
+.comment-meta {
+  color: #888;
+  font-size: 10px;
+  margin-top: 2px;
+}
+.comment-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.comment-form input {
+  margin: 0;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+/* Репосты в стиле старого ВК */
+.repost-quote {
+  border-left: 2px solid #b1c3d6;
+  padding-left: 10px;
+  margin: 6px 0;
+  background: #fafbfc;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+.repost-header {
+  font-weight: bold;
+  color: var(--vk-link);
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+/* Кнопка сворачивания/разворачивания комментариев */
+.comments-toggle-link {
+  display: block;
+  background: #e9edf1;
+  color: var(--vk-link);
+  text-align: center;
+  padding: 4px;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: bold;
+  border-radius: 2px;
+}
+.comments-toggle-link:hover {
+  background: #dfe5ec;
+  text-decoration: none;
+}
+
+/* Тёмная тема */
+body.theme-dark {
+  background-color: #18191c;
+  color: #e4e6eb;
+}
+body.theme-dark .main-content,
+body.theme-dark .wall-post,
+body.theme-dark .poll-option,
+body.theme-dark input[type="text"],
+body.theme-dark input[type="password"],
+body.theme-dark textarea,
+body.theme-dark select {
+  background-color: #242526;
+  color: #e4e6eb;
+  border-color: #3a3b3c;
+}
+body.theme-dark .page-header,
+body.theme-dark .vk-header-bar,
+body.theme-dark .wall-form,
+body.theme-dark .comments-wrap,
+body.theme-dark .chat-bottom-panel,
+body.theme-dark .dialogs-list,
+body.theme-dark .status-line,
+body.theme-dark .poll-box {
+  background-color: #2f3031;
+  color: #e4e6eb;
+  border-color: #3e4042;
+}
+body.theme-dark a { color: #6ba4e8; }
+body.theme-dark .vk-msg-row.own { background-color: #2a333d; }
+
+/* Оливковая ретро-тема (2007) */
+body.theme-olive {
+  --vk-blue: #6b8e23;
+  --vk-link: #4f6b18;
+  --vk-border: #d2dec2;
+}
+body.theme-olive .top-bar {
+  background: linear-gradient(to bottom, #6b8e23 0%, #556b2f 100%);
+  border-bottom-color: #3e4f22;
+}
+body.theme-olive .vk-btn {
+  background: linear-gradient(to bottom, #769b2a 0%, #5a781e 100%);
+  border-color: #465e17;
+}
+body.theme-olive .vk-btn:hover {
+  background: linear-gradient(to bottom, #82a832 0%, #658624 100%);
+}
+body.theme-olive .left-menu li.active a,
+body.theme-olive .dialog-item.active {
+  background: #6b8e23;
+}
+body.theme-olive .page-header,
+body.theme-olive .vk-header-bar {
+  background: #eef3e6;
+}
+
+/* Винно-бордовая тема (Рубин) */
+body.theme-ruby {
+  --vk-blue: #8b3a4c;
+  --vk-link: #732839;
+  --vk-border: #e3ced3;
+}
+body.theme-ruby .top-bar {
+  background: linear-gradient(to bottom, #964154 0%, #752c3c 100%);
+  border-bottom-color: #571e2b;
+}
+body.theme-ruby .vk-btn {
+  background: linear-gradient(to bottom, #9e475b 0%, #7d3142 100%);
+  border-color: #5e212f;
+}
+body.theme-ruby .vk-btn:hover {
+  background: linear-gradient(to bottom, #ab5267 0%, #8a394b 100%);
+}
+body.theme-ruby .left-menu li.active a,
+body.theme-ruby .dialog-item.active {
+  background: #8b3a4c;
+}
+body.theme-ruby .page-header,
+body.theme-ruby .vk-header-bar {
+  background: #f5ebed;
+}
+/* Синие подчёркнутые ссылки в сообщениях и постах */
+.chat-auto-link {
+  color: #2b587a !important;
+  text-decoration: underline !important;
+  word-break: break-all;
+}
+.chat-auto-link:hover {
+  color: #193b54 !important;
+}
+/* Индикатор "печатает..." в шапке чата */
+.typing-indicator {
+  color: #2b587a;
+  font-weight: normal;
+  font-style: italic;
+  margin-left: 8px;
+}
+.typing-dots::after {
+  content: '...';
+  display: inline-block;
+  width: 14px;
+  text-align: left;
+  animation: vkTypingDots 1.2s infinite steps(4, end);
+}
+@keyframes vkTypingDots {
+  0%, 20% { content: ''; }
+  40% { content: '.'; }
+  60% { content: '..'; }
+  80%, 100% { content: '...'; }
+}
+
+
+
+
+
+

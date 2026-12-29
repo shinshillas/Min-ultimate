@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Мои Настройки</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .settings-tabs {
+      display: flex;
+      background: #f1f4f7;
+      border-bottom: 1px solid var(--vk-border);
+      padding: 6px 12px 0 12px;
+      gap: 6px;
+    }
+    .settings-tab {
+      padding: 5px 12px;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: var(--vk-link);
+      cursor: pointer;
+      border-radius: 3px 3px 0 0;
+      user-select: none;
+    }
+    .settings-tab:hover { background: #e1e7ed; }
+    .settings-tab.active {
+      background: #ffffff;
+      border-color: var(--vk-border);
+      font-weight: bold;
+      color: #000;
+      margin-bottom: -1px;
+    }
+
+    .settings-pane { padding: 15px 20px; max-width: 500px; }
+    .setting-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #ebeff4;
+    }
+    .setting-label { color: #555; width: 220px; }
+    .setting-control { flex: 1; }
+    .setting-control select { margin: 0; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <span>Мои Настройки</span>
+        <span style="font-weight: normal; color: #777;">Локальная конфигурация</span>
+      </div>
+
+      <!-- Вкладки настроек -->
+      <div class="settings-tabs">
+        <div class="settings-tab active" id="st-general" onclick="switchSettingsTab('general')">Общие (Тема и Язык)</div>
+        <div class="settings-tab" id="st-privacy" onclick="switchSettingsTab('privacy')">Приватность и Данные</div>
+      </div>
+
+      <!-- ВКЛАДКА 1: ОБЩИЕ -->
+      <div class="settings-pane" id="pane-general">
+        <div class="vk-header-bar">Внешний вид и локализация</div>
+
+        <div class="setting-row">
+          <div class="setting-label">Тема оформления:</div>
+          <div class="setting-control">
+            <select id="set-theme" onchange="previewTheme()">
+              <option value="classic">Классическая синяя (ВК 2010)</option>
+              <option value="olive">Оливковая ретро (2007)</option>
+              <option value="ruby">Винно-бордовая (Рубин)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">Язык интерфейса:</div>
+          <div class="setting-control">
+            <select id="set-lang">
+              <option value="ru">Русский</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <button type="button" class="vk-btn" onclick="saveSettingsForm()">Сохранить настройки</button>
+          <span id="set-saved-msg" style="margin-left: 10px; color: #2a7a2a; font-weight: bold;"></span>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 2: ПРИВАТНОСТЬ И ДАННЫЕ -->
+      <div class="settings-pane" id="pane-privacy" style="display: none;">
+        <div class="vk-header-bar">Безопасность сессии</div>
+
+        <div class="setting-row">
+          <div class="setting-label">Автовыход при бездействии:</div>
+          <div class="setting-control">
+            <select id="set-autologout">
+              <option value="0">Никогда</option>
+              <option value="5">Через 5 минут</option>
+              <option value="15">Через 15 минут</option>
+              <option value="30">Через 30 минут</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <div class="setting-label">Статус в сети:</div>
+          <div class="setting-control">
+            <label style="cursor: pointer;">
+              <input type="checkbox" id="set-hide-online"> Скрывать статус «Online» на странице
+            </label>
+          </div>
+        </div>
+
+        <div style="margin-top: 12px; margin-bottom: 18px;">
+          <button type="button" class="vk-btn" onclick="saveSettingsForm()">Сохранить параметры</button>
+          <span id="priv-saved-msg" style="margin-left: 10px; color: #2a7a2a; font-weight: bold;"></span>
+        </div>
+
+        <div class="vk-header-bar" style="background: #f8e1e1; color: #900; border-color: #e0b4b4;">
+          Экстренное удаление следов (Panic Button)
+        </div>
+        <p style="color: #555; margin-bottom: 10px;">
+          Эта кнопка безвозвратно сотрёт все локальные базы данных (аккаунты, ключи шифрования, переписки, посты, настройки) и кэш браузера для этого сайта.
+        </p>
+        <button type="button" class="vk-btn" style="background: #b00; border-color: #800;" onclick="wipeAllTraces()">
+          🗑 Стереть все данные и выйти
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (requireAuth()) {
+      renderLayout('settings');
+
+      const currentSet = JSON.parse(localStorage.getItem('min_settings')) || {
+        theme: 'classic',
+        lang: 'ru',
+        autoLogoutMin: 0,
+        hideOnline: false
+      };
+
+      document.getElementById('set-theme').value = currentSet.theme || 'classic';
+      document.getElementById('set-lang').value = currentSet.lang || 'ru';
+      document.getElementById('set-autologout').value = String(currentSet.autoLogoutMin || 0);
+      document.getElementById('set-hide-online').checked = !!currentSet.hideOnline;
+
+      function switchSettingsTab(tab) {
+        const isGen = (tab === 'general');
+        document.getElementById('st-general').classList.toggle('active', isGen);
+        document.getElementById('st-privacy').classList.toggle('active', !isGen);
+        document.getElementById('pane-general').style.display = isGen ? 'block' : 'none';
+        document.getElementById('pane-privacy').style.display = !isGen ? 'block' : 'none';
+      }
+
+      function previewTheme() {
+        const val = document.getElementById('set-theme').value;
+        document.body.classList.remove('theme-olive', 'theme-ruby');
+        if (val === 'olive') document.body.classList.add('theme-olive');
+        if (val === 'ruby') document.body.classList.add('theme-ruby');
+      }
+
+      function saveSettingsForm() {
+        const updated = {
+          theme: document.getElementById('set-theme').value,
+          lang: document.getElementById('set-lang').value,
+          autoLogoutMin: Number(document.getElementById('set-autologout').value),
+          hideOnline: document.getElementById('set-hide-online').checked
+        };
+        localStorage.setItem('min_settings', JSON.stringify(updated));
+        if (typeof appSettings !== 'undefined') {
+          appSettings = updated;
+        }
+        previewTheme();
+        if (typeof applyAppSettings === 'function') {
+          applyAppSettings();
+        }
+        document.getElementById('set-saved-msg').textContent = '✔ Сохранено!';
+        document.getElementById('priv-saved-msg').textContent = '✔ Сохранено!';
+        setTimeout(() => location.reload(), 400);
+      }
+
+      function wipeAllTraces() {
+        if (!confirm('ВНИМАНИЕ! Все аккаунты, ключи E2EE и переписки будут уничтожены без возможности восстановления. Продолжить?')) {
+          return;
+        }
+        localStorage.clear();
+        sessionStorage.clear();
+        if (window.caches) {
+          caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
+        }
+        window.location.replace('index.html');
+      }
+    }
+  </script>
+</body>
+</html>
+
+

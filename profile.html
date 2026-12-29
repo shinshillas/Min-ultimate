@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>min | Страница пользователя</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="top-bar">
+        <div class="top-bar-inner">
+            <a href="profile.html" class="vk-logo"><span>min</span></a>
+            <div class="top-links" id="top-nav-links"></div>
+        </div>
+    </div>
+
+    <div class="wrapper">
+        <div class="left-menu" id="left-menu"></div>
+
+        <div class="main-content">
+            <div class="page-header">
+                <span id="header-name">Пользователь</span>
+                <span id="header-username" style="color: #777; font-weight: normal;">@username</span>
+            </div>
+
+            <div class="profile-top">
+                <div class="avatar-box">
+                    <div class="avatar-placeholder" id="profile-avatar">?</div>
+                    <div id="profile-action-btn"></div>
+                </div>
+
+                <div class="profile-info">
+                    <div class="profile-name">
+                        <span id="profile-fullname">Имя Фамилия</span>
+                        <span style="color: #888; font-weight: normal; font-size: 10px;">Online</span>
+                    </div>
+                    <div class="status-line" id="profile-status">Статус</div>
+
+                    <table class="info-table">
+                        <tr>
+                            <td class="info-label">Юзернейм:</td>
+                            <td id="info-username"></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">День рождения:</td>
+                            <td id="info-birthday"></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">Родной город:</td>
+                            <td id="info-city"></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">О себе:</td>
+                            <td id="info-about" style="white-space: pre-wrap;"></td>
+                        </tr>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Стена пользователя -->
+            <div class="wall-box">
+                <div class="vk-header-bar">Стена <span id="wall-count" style="font-weight: normal;">(0)</span></div>
+
+                <div class="wall-form">
+                    <textarea id="post-text" rows="2" placeholder="Написать на стене..."></textarea>
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <label style="color: var(--vk-link); cursor: pointer;">
+                            📎 <span id="post-file-label">Прикрепить фотографию</span>
+                            <input type="file" id="post-image" accept="image/*"
+                                onchange="document.getElementById('post-file-label').textContent = this.files[0]?.name || 'Прикрепить фотографию'">
+                        </label>
+                        <button type="button" class="vk-btn" onclick="createPost()">Отправить</button>
+                    </div>
+                </div>
+
+                <div id="feed-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js?v=12"></script>
+    <script>
+        if (requireAuth()) {
+            const params = new URLSearchParams(window.location.search);
+            const targetUser = normalizeUsername(params.get('u') || currentUser);
+            const profileData = users[targetUser] || users[currentUser];
+            const viewedUsername = profileData.username;
+            const isOwnProfile = viewedUsername === currentUser;
+
+            renderLayout(isOwnProfile ? 'profile' : '');
+
+            // Заполнение шапки и анкеты
+            document.title = `min | ${profileData.fullName}`;
+            document.getElementById('header-name').textContent = profileData.fullName;
+            document.getElementById('header-username').textContent = `@${viewedUsername}`;
+            document.getElementById('profile-fullname').textContent = profileData.fullName;
+            document.getElementById('profile-status').textContent = profileData.status;
+            document.getElementById('info-username').textContent = `@${viewedUsername}`;
+            document.getElementById('info-birthday').textContent = profileData.birthday;
+            document.getElementById('info-city').textContent = profileData.city;
+            document.getElementById('info-about').textContent = profileData.about;
+            document.getElementById('profile-avatar').innerHTML = getAvatarHTML(viewedUsername, true);
+
+            // Кнопки под аватаркой (редактирование или заявка в друзья + сообщение)
+            const actionBox = document.getElementById('profile-action-btn');
+
+            function renderFriendActionBtn() {
+                if (isOwnProfile) {
+                    actionBox.innerHTML = `<button type="button" class="vk-btn-gray" style="width: 100%;" onclick="window.location.href='edit.html'">Редактировать страницу</button>`;
+                    return;
+                }
+
+                const link = friendLinks.find(f =>
+                    (f.from === currentUser && f.to === viewedUsername) ||
+                    (f.from === viewedUsername && f.to === currentUser)
+                );
+
+                let friendBtnHTML = '';
+                if (!link) {
+                    friendBtnHTML = `<button type="button" class="vk-btn-gray" style="width: 100%; margin-top: 5px;" onclick="sendFriendReq()">Добавить в друзья</button>`;
+                } else if (link.status === 'accepted') {
+                    friendBtnHTML = `<div style="margin-top: 6px; color: #555; font-size: 10px;">✔ У Вас в друзьях (<a onclick="cancelFriendReq()">удалить</a>)</div>`;
+                } else if (link.from === currentUser) {
+                    friendBtnHTML = `<div style="margin-top: 6px; color: #777; font-size: 10px;">Заявка отправлена (<a onclick="cancelFriendReq()">отменить</a>)</div>`;
+                } else {
+                    friendBtnHTML = `<button type="button" class="vk-btn" style="width: 100%; margin-top: 5px;" onclick="acceptIncomingReq()">Принять в друзья</button>`;
+                }
+
+                actionBox.innerHTML = `
+          <button type="button" class="vk-btn" style="width: 100%;" onclick="window.location.href='messages.html?to=${viewedUsername}'">Написать сообщение</button>
+          ${friendBtnHTML}
+        `;
+            }
+
+            window.sendFriendReq = function () {
+                friendLinks.push({ from: currentUser, to: viewedUsername, status: 'pending' });
+                saveData('min_friends', friendLinks);
+                renderFriendActionBtn();
+            };
+
+            window.acceptIncomingReq = function () {
+                const link = friendLinks.find(f => f.from === viewedUsername && f.to === currentUser);
+                if (link) link.status = 'accepted';
+                saveData('min_friends', friendLinks);
+                renderLayout('');
+                renderFriendActionBtn();
+            };
+
+            window.cancelFriendReq = function () {
+                friendLinks = friendLinks.filter(f =>
+                    !((f.from === currentUser && f.to === viewedUsername) || (f.from === viewedUsername && f.to === currentUser))
+                );
+                saveData('min_friends', friendLinks);
+                renderFriendActionBtn();
+            };
+
+            renderFriendActionBtn();
+
+            // Публикация на стене
+            window.createPost = function () {
+                const text = document.getElementById('post-text').value.trim();
+                const fileInput = document.getElementById('post-image');
+                if (!text && !fileInput.files[0]) return;
+
+                processImage(fileInput, 550, (base64Img) => {
+                    posts.unshift({
+                        id: Date.now(),
+                        wallOwner: viewedUsername,
+                        author: currentUser,
+                        text: text,
+                        image: base64Img,
+                        time: new Date().toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+                        votes: {}
+                    });
+                    saveData('min_posts', posts);
+                    document.getElementById('post-text').value = '';
+                    fileInput.value = '';
+                    document.getElementById('post-file-label').textContent = 'Прикрепить фотографию';
+                    renderWall();
+                });
+            };
+
+            window.votePost = function (postId, val) {
+                const post = posts.find(p => p.id === postId);
+                if (!post) return;
+                if (!post.votes) post.votes = {};
+
+                if (post.votes[currentUser] === val) {
+                    delete post.votes[currentUser];
+                } else {
+                    post.votes[currentUser] = val;
+                }
+                saveData('min_posts', posts);
+                renderWall();
+            };
+
+            window.deletePost = function (postId) {
+                posts = posts.filter(p => p.id !== postId);
+                removeRecord('min_posts', postId);
+                renderWall();
+            };
+
+            function renderWall() {
+                const wallPosts = posts.filter(p => (p.wallOwner || p.author) === viewedUsername);
+                document.getElementById('wall-count').textContent = `(${wallPosts.length})`;
+                const list = document.getElementById('feed-list');
+                list.innerHTML = '';
+
+                if (wallPosts.length === 0) {
+                    list.innerHTML = '<div style="color:#777; text-align:center; padding:20px;">На стене пока нет записей.</div>';
+                    return;
+                }
+
+                wallPosts.forEach(p => {
+                    const authorObj = users[p.author] || { fullName: p.author };
+                    const votes = p.votes || {};
+                    const myVote = votes[currentUser] || 0;
+                    const totalScore = Object.values(votes).reduce((sum, v) => sum + v, 0);
+
+                    const scoreClass = totalScore > 0 ? 'score-pos' : (totalScore < 0 ? 'score-neg' : 'score-zero');
+                    const scoreText = totalScore > 0 ? `+${totalScore}` : `${totalScore}`;
+                     const canDelete = p.author === currentUser || viewedUsername === currentUser || (typeof isAdmin === 'function' && isAdmin());
+
+                    let repostHTML = '';
+                    if (p.repostOf) {
+                        const origAuthor = users[p.repostOf.author] || { fullName: p.repostOf.author };
+                        repostHTML = `
+              <div class="repost-quote">
+                <div class="repost-header">↪ Репост от <a href="profile.html?u=${p.repostOf.author}">${escapeHTML(origAuthor.fullName)}</a></div>
+                ${p.repostOf.text ? `<div style="white-space: pre-wrap;">${escapeHTML(p.repostOf.text)}</div>` : ''}
+                ${p.repostOf.media ? `<img src="${p.repostOf.media}" class="post-img">` : ''}
+              </div>
+            `;
+                    }
+
+                    const div = document.createElement('div');
+                    div.className = 'wall-post';
+                    div.innerHTML = `
+            <a href="profile.html?u=${p.author}" class="post-mini-ava">${getAvatarHTML(p.author)}</a>
+            <div class="post-body">
+              <div style="font-weight: bold;">
+                <a href="profile.html?u=${p.author}">${escapeHTML(authorObj.fullName)}</a>
+                                <span style="color: #888; font-weight: normal;">@${escapeHTML(p.author)}</span>
+              </div>
+              ${p.text ? `<div style="margin: 4px 0; white-space: pre-wrap;">${escapeHTML(p.text)}</div>` : ''}
+              ${repostHTML}
+              ${p.image ? `<img src="${p.image}" class="post-img" loading="lazy" decoding="async">` : ''}
+              <div class="post-footer">
+                <div>
+                  <span>${p.time}</span>
+                  ${canDelete ? ` | <a onclick="deletePost(${p.id})">удалить</a>` : ''}
+                </div>
+                <div class="rating-box" title="Рейтинг записи">
+                  <button type="button" class="rate-btn ${myVote === -1 ? 'active-minus' : ''}" onclick="votePost(${p.id}, -1)">−</button>
+                  <span class="rating-score ${scoreClass}">${scoreText}</span>
+                  <button type="button" class="rate-btn ${myVote === 1 ? 'active-plus' : ''}" onclick="votePost(${p.id}, 1)">+</button>
+                </div>
+              </div>
+            </div>
+          `;
+                    list.appendChild(div);
+                });
+            }
+
+            window.onCloudSyncUpdate = renderWall;
+            renderWall();
+        }
+        // Контекст в profile.html: сразу после renderFriendActionBtn();
+        if (isAdmin() && !isOwnProfile && viewedUsername !== 'min') {
+            const isBanned = !!profileData.isBanned;
+            actionBox.innerHTML += `
+          <div style="margin-top: 8px; padding-top: 6px; border-top: 1px solid #dae1e8;">
+            <button type="button" class="vk-btn-gray" style="width: 100%; color: #900;" onclick="toggleProfileBan()">
+              ${isBanned ? 'Разбанить аккаунт' : 'Забанить аккаунт'}
+            </button>
+            <a onclick="deleteProfileByAdmin()" style="display: block; text-align: center; color: #b00; font-size: 10px; margin-top: 5px;">
+              удалить аккаунт навсегда
+            </a>
+          </div>
+        `;
+        }
+
+        window.toggleProfileBan = function () {
+            adminToggleBan(viewedUsername);
+            location.reload();
+        };
+
+        window.deleteProfileByAdmin = async function () {
+            if (await adminDeleteUser(viewedUsername)) {
+                window.location.href = 'people.html';
+            }
+        };
+
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>min | Лента новостей</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .feed-tabs {
+      display: flex;
+      background: #f1f4f7;
+      border-bottom: 1px solid var(--vk-border);
+      padding: 6px 12px 0 12px;
+      gap: 6px;
+    }
+    .feed-tab {
+      padding: 5px 12px;
+      border: 1px solid transparent;
+      border-bottom: none;
+      color: var(--vk-link);
+      cursor: pointer;
+      border-radius: 3px 3px 0 0;
+    }
+    .feed-tab:hover { background: #e1e7ed; }
+    .feed-tab.active {
+      background: #ffffff;
+      border-color: var(--vk-border);
+      font-weight: bold;
+      color: #000;
+      margin-bottom: -1px;
+    }
+    .poll-creator {
+      background: #eef3f8;
+      border: 1px solid #d3dce5;
+      padding: 8px 10px;
+      margin-top: 8px;
+      display: none;
+    }
+    .poll-box {
+      background: #f7f9fb;
+      border: 1px solid #d8dfe6;
+      padding: 8px 10px;
+      margin: 6px 0;
+    }
+    .poll-option {
+      position: relative;
+      border: 1px solid #ccd5df;
+      background: #fff;
+      padding: 5px 8px;
+      margin-top: 5px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .poll-option:hover { border-color: var(--vk-blue); }
+    .poll-bar {
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      background: #dae2ea;
+      z-index: 1;
+      transition: width 0.25s;
+    }
+    .poll-option.voted .poll-bar { background: #c3d4e6; }
+    .poll-label {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+    }
+    .rating-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f1f4f7;
+      border: 1px solid #d3dce5;
+      padding: 1px 5px;
+      border-radius: 2px;
+    }
+    .rate-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      font-size: 12px;
+      padding: 0 4px;
+      color: #666;
+    }
+    .rate-btn:hover { color: #000; }
+    .rate-btn.up.active { color: #2a7a2a; }
+    .rate-btn.down.active { color: #b00; }
+    .rec-tag {
+      font-size: 10px;
+      color: #5b7fa6;
+      background: #eef3f8;
+      padding: 1px 5px;
+      border-radius: 2px;
+      margin-left: 6px;
+    }
+    .comments-wrap {
+      margin-top: 8px;
+      background: #f7f9fb;
+      border-top: 1px solid #e7eaed;
+      padding: 6px 8px;
+    }
+    .comment-item {
+      display: flex;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid #ebeff4;
+    }
+    .comment-item:last-of-type { border-bottom: none; }
+    .comment-form {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .comment-form input {
+      margin: 0;
+      padding: 3px 6px;
+      font-size: 11px;
+    }
+    .toggle-comments-btn {
+      display: block;
+      background: #eef3f8;
+      color: var(--vk-link);
+      text-align: center;
+      padding: 4px;
+      margin-bottom: 6px;
+      border-radius: 2px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .toggle-comments-btn:hover { background: #e1e8f0; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <div class="top-bar-inner">
+      <a href="profile.html" class="vk-logo"><span>min</span></a>
+      <div class="top-links" id="top-nav-links"></div>
+    </div>
+  </div>
+
+  <div class="wrapper">
+    <div class="left-menu" id="left-menu"></div>
+
+    <div class="main-content">
+      <div class="page-header">
+        <span>Лента новостей</span>
+        <span style="font-weight: normal; color: #777;">Умная лента min</span>
+      </div>
+
+      <div class="feed-tabs">
+        <div class="feed-tab active" id="tab-rec" onclick="switchFeedTab('rec')">Рекомендации (Для Вас)</div>
+        <div class="feed-tab" id="tab-new" onclick="switchFeedTab('new')">Свежее</div>
+        <div style="margin-left: auto; align-self: center; padding-bottom: 4px;">
+          <a onclick="resetAlgoPrefs()" style="color: #777; font-size: 10px;">сбросить интересы</a>
+        </div>
+      </div>
+
+      <div class="wall-form">
+        <textarea id="feed-text" rows="2" placeholder="Поделитесь приколом, историей или вопросом..."></textarea>
+        <div id="feed-file-preview" style="display: none; margin: 4px 0; color: var(--vk-link);">
+          📎 <span id="feed-file-name"></span>
+          <a onclick="clearFeedFile()" style="color: #b00; margin-left: 5px;">[убрать]</a>
+        </div>
+
+        <div class="poll-creator" id="poll-creator">
+          <div style="font-weight: bold; margin-bottom: 5px; color: var(--vk-link);">Новый опрос:</div>
+          <input type="text" id="poll-question" placeholder="Вопрос опроса">
+          <input type="text" id="poll-opt-1" placeholder="Вариант 1">
+          <input type="text" id="poll-opt-2" placeholder="Вариант 2">
+          <input type="text" id="poll-opt-3" placeholder="Вариант 3 (необязательно)">
+          <input type="text" id="poll-opt-4" placeholder="Вариант 4 (необязательно)">
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 6px;">
+          <div style="display: flex; gap: 12px; align-items: center;">
+            <label style="color: var(--vk-link); cursor: pointer;">
+              📷 Фото / GIF
+              <input type="file" id="feed-media" accept="image/*,.gif" onchange="previewFeedFile()">
+            </label>
+            <a id="toggle-poll-btn" onclick="togglePollCreator()">📊 Прикрепить опрос</a>
+          </div>
+          <button type="button" class="vk-btn" onclick="publishFeedPost()">Опубликовать</button>
+        </div>
+      </div>
+
+      <div id="feed-container"></div>
+    </div>
+  </div>
+
+  <script src="app.js?v=12"></script>
+  <script>
+    if (requireAuth()) {
+      renderLayout('feed');
+
+      function getFeedItems() {
+        return heavyList('min_feed_items');
+      }
+
+      let feedItems = getFeedItems();
+      let feedMode = 'rec';
+      let isPollOpen = false;
+      const expandedComments = new Set();
+      const PAGE_SIZE = 15;
+      let visibleCount = PAGE_SIZE;
+
+      const prefsKey = 'min_algo_prefs_' + currentUser;
+      let userPrefs = { authors: {}, keywords: {}, viewedIds: [] };
+
+      function savePrefs() {
+        saveEncryptedPrivateData(prefsKey, userPrefs);
+      }
+
+      window.resetAlgoPrefs = function() {
+        if (confirm('Сбросить обученный алгоритм рекомендаций?')) {
+          userPrefs = { authors: {}, keywords: {}, viewedIds: [] };
+          savePrefs();
+          renderFeed();
+        }
+      };
+
+      loadEncryptedPrivateData(prefsKey, { authors: {}, keywords: {}, viewedIds: [] }).then(loaded => {
+        userPrefs = {
+          authors: loaded.authors || {},
+          keywords: loaded.keywords || {},
+          viewedIds: Array.isArray(loaded.viewedIds) ? loaded.viewedIds : []
+        };
+        renderFeed();
+      });
+
+      function extractKeywords(text) {
+        if (!text) return [];
+        return text.toLowerCase()
+          .replace(/[^а-яёa-z0-9\s]/g, ' ')
+          .split(/\s+/)
+          .filter(w => w.length >= 4);
+      }
+
+      function recordSignal(item, weight) {
+        if (!item) return;
+        userPrefs.authors[item.author] = (userPrefs.authors[item.author] || 0) + weight;
+        extractKeywords(item.text).forEach(kw => {
+          userPrefs.keywords[kw] = (userPrefs.keywords[kw] || 0) + weight;
+        });
+        if (!userPrefs.viewedIds.includes(item.id)) {
+          userPrefs.viewedIds.push(item.id);
+        }
+        savePrefs();
+      }
+
+      function calculateRecommendationScore(item) {
+        const likes = Array.isArray(item.likedBy) ? item.likedBy : Object.values(item.likedBy || {});
+        const dislikes = Array.isArray(item.dislikedBy) ? item.dislikedBy : Object.values(item.dislikedBy || {});
+        const comments = Array.isArray(item.comments) ? item.comments : Object.values(item.comments || {});
+
+        const netRating = likes.length - dislikes.length;
+        const pollVotesCount = (item.poll && item.poll.options)
+          ? item.poll.options.reduce((sum, o) => sum + (Array.isArray(o.voters) ? o.voters.length : Object.values(o.voters || {}).length), 0)
+          : 0;
+
+        let score = (netRating * 3.0) + (comments.length * 4.5) + (pollVotesCount * 1.5);
+
+        const authorAffinity = userPrefs.authors[item.author] || 0;
+        score += authorAffinity * 4.0;
+
+        extractKeywords(item.text).forEach(kw => {
+          if (userPrefs.keywords[kw]) {
+            score += userPrefs.keywords[kw] * 2.5;
+          }
+        });
+
+        const isFriend = friendLinks.some(f =>
+          f.status === 'accepted' &&
+          ((f.from === currentUser && f.to === item.author) || (f.to === currentUser && f.from === item.author))
+        );
+        if (isFriend) score += 6.0;
+
+        const ageHours = Math.max(0, (Date.now() - item.id) / 3600000);
+        score -= ageHours * 0.4;
+
+        if (userPrefs.viewedIds.includes(item.id)) {
+          score -= 8.0;
+        }
+        if (dislikes.includes(currentUser)) {
+          score -= 25.0;
+        }
+
+        return score;
+      }
+
+      window.switchFeedTab = function(mode) {
+        feedMode = mode;
+        visibleCount = PAGE_SIZE;
+        document.getElementById('tab-rec').classList.toggle('active', mode === 'rec');
+        document.getElementById('tab-new').classList.toggle('active', mode === 'new');
+        renderFeed();
+      };
+
+      window.togglePollCreator = function() {
+        isPollOpen = !isPollOpen;
+        document.getElementById('poll-creator').style.display = isPollOpen ? 'block' : 'none';
+        document.getElementById('toggle-poll-btn').textContent = isPollOpen ? '✖ Убрать опрос' : '📊 Прикрепить опрос';
+      };
+
+      window.previewFeedFile = function() {
+        const file = document.getElementById('feed-media').files[0];
+        if (file) {
+          document.getElementById('feed-file-name').textContent = file.name;
+                      document.getElementById('feed-file-preview').style.display = 'block';
+        }
+      };
+
+      window.clearFeedFile = function() {
+        document.getElementById('feed-media').value = '';
+        document.getElementById('feed-file-preview').style.display = 'none';
+      };
+
+      window.publishFeedPost = function() {
+        const text = document.getElementById('feed-text').value.trim();
+        const fileInput = document.getElementById('feed-media');
+        const file = fileInput.files[0];
+
+        let pollObj = null;
+        if (isPollOpen) {
+          const q = document.getElementById('poll-question').value.trim();
+          const opts = [
+            document.getElementById('poll-opt-1').value.trim(),
+            document.getElementById('poll-opt-2').value.trim(),
+            document.getElementById('poll-opt-3').value.trim(),
+            document.getElementById('poll-opt-4').value.trim()
+          ].filter(Boolean);
+
+          if (!q || opts.length < 2) {
+            alert('Укажите вопрос опроса и минимум 2 варианта ответа.');
+            return;
+          }
+          pollObj = {
+            question: q,
+            options: opts.map(label => ({ label, voters: [] }))
+          };
+        }
+
+        if (!text && !file && !pollObj) return;
+
+        const prepareMedia = (cb) => {
+          if (!file) return cb(null);
+          if (file.type === 'image/gif') {
+            const reader = new FileReader();
+            reader.onload = e => cb(e.target.result);
+            reader.readAsDataURL(file);
+          } else {
+            processImage(fileInput, 550, cb);
+          }
+        };
+
+        prepareMedia(async (mediaData) => {
+          feedItems = getFeedItems();
+          feedItems.unshift({
+            id: Date.now(),
+            author: currentUser,
+            text: text,
+            media: mediaData,
+            poll: pollObj,
+            likedBy: [],
+            dislikedBy: [],
+            comments: [],
+            time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+          });
+
+          await saveData('min_feed_items', feedItems);
+
+          document.getElementById('feed-text').value = '';
+          clearFeedFile();
+          if (isPollOpen) {
+            ['poll-question', 'poll-opt-1', 'poll-opt-2', 'poll-opt-3', 'poll-opt-4'].forEach(id => {
+              document.getElementById(id).value = '';
+            });
+            togglePollCreator();
+          }
+          renderFeed();
+        });
+      };
+
+      function getAllFeedPool() {
+        feedItems = getFeedItems();
+        const wallPostsMapped = posts.map(p => ({
+          id: p.id,
+          author: p.author,
+          wallOwner: p.wallOwner,
+          text: p.text,
+          media: p.image,
+          poll: null,
+          likedBy: Array.isArray(p.likedBy) ? p.likedBy : Object.values(p.likedBy || {}),
+          dislikedBy: Array.isArray(p.dislikedBy) ? p.dislikedBy : Object.values(p.dislikedBy || {}),
+          comments: Array.isArray(p.comments) ? p.comments : Object.values(p.comments || {}),
+          time: p.time,
+          isFromWall: true
+        }));
+
+        const normalizedFeed = feedItems.map(item => ({
+          ...item,
+          likedBy: Array.isArray(item.likedBy) ? item.likedBy : Object.values(item.likedBy || {}),
+          dislikedBy: Array.isArray(item.dislikedBy) ? item.dislikedBy : Object.values(item.dislikedBy || {}),
+          comments: Array.isArray(item.comments) ? item.comments : Object.values(item.comments || {})
+        }));
+
+        const combined = [...normalizedFeed, ...wallPostsMapped];
+        const uniqueMap = new Map();
+        combined.forEach(item => {
+          if (!uniqueMap.has(item.id)) uniqueMap.set(item.id, item);
+        });
+        return Array.from(uniqueMap.values());
+      }
+
+      function findTargetItem(id) {
+        feedItems = getFeedItems();
+        let item = feedItems.find(i => i.id === id);
+        let isWall = false;
+        if (!item) {
+          item = posts.find(p => p.id === id);
+          isWall = true;
+        }
+        if (item) {
+          if (!Array.isArray(item.likedBy)) item.likedBy = Object.values(item.likedBy || {});
+          if (!Array.isArray(item.dislikedBy)) item.dislikedBy = Object.values(item.dislikedBy || {});
+          if (!Array.isArray(item.comments)) item.comments = Object.values(item.comments || {});
+        }
+        return { item, isWall };
+      }
+
+      window.ratePost = async function(id, dir) {
+        const { item, isWall } = findTargetItem(id);
+        if (!item) return;
+
+        const hasLiked = item.likedBy.includes(currentUser);
+        const hasDisliked = item.dislikedBy.includes(currentUser);
+
+        item.likedBy = item.likedBy.filter(u => u !== currentUser);
+        item.dislikedBy = item.dislikedBy.filter(u => u !== currentUser);
+
+        if (dir === 'up' && !hasLiked) {
+          item.likedBy.push(currentUser);
+          recordSignal(item, +2);
+        } else if (dir === 'down' && !hasDisliked) {
+          item.dislikedBy.push(currentUser);
+          recordSignal(item, -3);
+        }
+
+        await saveData(isWall ? 'min_posts' : 'min_feed_items', isWall ? posts : feedItems);
+        renderFeed();
+      };
+
+      window.voteInPoll = async function(postId, optIdx) {
+        feedItems = getFeedItems();
+        const item = feedItems.find(i => i.id === postId);
+        if (!item || !item.poll || !item.poll.options[optIdx]) return;
+
+        item.poll.options.forEach(opt => {
+          const arr = Array.isArray(opt.voters) ? opt.voters : Object.values(opt.voters || {});
+          opt.voters = arr.filter(u => u !== currentUser);
+        });
+
+        item.poll.options[optIdx].voters.push(currentUser);
+        recordSignal(item, +1.5);
+        await saveData('min_feed_items', feedItems);
+        renderFeed();
+      };
+
+      window.toggleCommentsExpand = function(postId) {
+        if (expandedComments.has(postId)) {
+          expandedComments.delete(postId);
+        } else {
+          expandedComments.add(postId);
+        }
+        renderFeed();
+      };
+
+      window.addFeedComment = async function(id) {
+        const input = document.getElementById('comm-in-' + id);
+        const text = input.value.trim();
+        if (!text) return;
+
+        const { item, isWall } = findTargetItem(id);
+        if (!item) return;
+
+        item.comments.push({
+          id: Date.now(),
+          author: currentUser,
+          text: text,
+          time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+        });
+
+        expandedComments.add(id);
+        recordSignal(item, +3);
+        await saveData(isWall ? 'min_posts' : 'min_feed_items', isWall ? posts : feedItems);
+        renderFeed();
+      };
+
+      window.deleteFeedComment = async function(postId, commId) {
+        const { item, isWall } = findTargetItem(postId);
+        if (!item || !item.comments) return;
+        item.comments = item.comments.filter(c => c.id !== commId);
+        await saveData(isWall ? 'min_posts' : 'min_feed_items', isWall ? posts : feedItems);
+        renderFeed();
+      };
+
+      window.deleteFeedPost = async function(id) {
+        feedItems = getFeedItems();
+        await removeRecord('min_feed_items', id);
+        renderFeed();
+      };
+
+      window.repostToMyWall = async function(id) {
+        const { item } = findTargetItem(id);
+        if (!item) return;
+        if (!confirm('Поделиться этой записью на своей стене?')) return;
+
+        posts.unshift({
+          id: Date.now(),
+          wallOwner: currentUser,
+          author: currentUser,
+          repostFrom: item.author,
+          text: item.text || (item.poll ? '📊 Опрос: ' + item.poll.question : ''),
+          image: item.media || item.image || null,
+          time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+          likedBy: []
+        });
+
+        recordSignal(item, +4);
+        await saveData('min_posts', posts);
+        alert('Запись опубликована на Вашей стене!');
+      };
+
+      function renderFeed() {
+        const container = document.getElementById('feed-container');
+        container.innerHTML = '';
+
+        let pool = getAllFeedPool();
+        if (pool.length === 0) {
+          container.innerHTML = '<div style="padding: 25px; text-align: center; color: #777;">' + (heavyReady ? 'В ленте пока пусто. Опубликуйте первый прикол, картинку, GIF или опрос!' : 'Загрузка…') + '</div>';
+          return;
+        }
+
+        const scores = new Map();
+        if (feedMode === 'rec') {
+          pool.forEach(item => scores.set(item.id, calculateRecommendationScore(item)));
+          pool.sort((a, b) => scores.get(b.id) - scores.get(a.id));
+        } else {
+          pool.sort((a, b) => b.id - a.id);
+        }
+
+        pool.slice(0, visibleCount).forEach(item => {
+          const authorObj = users[item.author] || { fullName: item.author };
+          const score = item.likedBy.length - item.dislikedBy.length;
+          const upActive = item.likedBy.includes(currentUser) ? ' active' : '';
+          const downActive = item.dislikedBy.includes(currentUser) ? ' active' : '';
+          const recScore = scores.get(item.id) || 0;
+
+          let pollHTML = '';
+          if (item.poll && Array.isArray(item.poll.options)) {
+            const totalVotes = item.poll.options.reduce((sum, opt) => {
+              const vArr = Array.isArray(opt.voters) ? opt.voters : Object.values(opt.voters || {});
+              return sum + vArr.length;
+            }, 0);
+
+            const optionsHTML = item.poll.options.map((opt, idx) => {
+              const vArr = Array.isArray(opt.voters) ? opt.voters : Object.values(opt.voters || {});
+              const count = vArr.length;
+              const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+              const votedByMe = vArr.includes(currentUser);
+              return `
+                <div class="poll-option${votedByMe ? ' voted' : ''}" onclick="voteInPoll(${item.id}, ${idx})">
+                                  <div class="poll-bar" style="width: ${pct}%;"></div>
+                  <div class="poll-label">
+                    <span>${votedByMe ? '✔ ' : ''}${escapeHTML(opt.label)}</span>
+                    <span><b>${count}</b> (${pct}%)</span>
+                  </div>
+                </div>
+              `;
+            }).join('');
+
+            pollHTML = `
+              <div class="poll-box">
+                <div style="font-weight: bold; color: var(--vk-link); margin-bottom: 4px;">📊 Опрос: ${escapeHTML(item.poll.question)}</div>
+                ${optionsHTML}
+                <div style="font-size: 10px; color: #777; margin-top: 5px;">Проголосовало: ${totalVotes}</div>
+              </div>
+            `;
+          }
+
+          const allComments = item.comments || [];
+          const isExpanded = expandedComments.has(item.id);
+          const hasHidden = allComments.length > 3;
+          const visibleComments = (!hasHidden || isExpanded) ? allComments : allComments.slice(-3);
+
+          let toggleBtnHTML = '';
+          if (hasHidden) {
+            toggleBtnHTML = `
+              <a class="toggle-comments-btn" onclick="toggleCommentsExpand(${item.id})">
+                ${isExpanded ? '▲ Свернуть комментарии' : `▼ Показать все комментарии (${allComments.length})`}
+              </a>
+            `;
+          }
+
+          const commentsHTML = toggleBtnHTML + visibleComments.map(c => {
+            const cAuthor = users[c.author] || { fullName: c.author };
+            const canDelComm = c.author === currentUser || item.author === currentUser || (typeof isAdmin === 'function' && isAdmin());
+            const formattedCommText = typeof formatTextWithLinks === 'function' ? formatTextWithLinks(c.text) : escapeHTML(c.text);
+            return `
+              <div class="comment-item">
+                <a href="profile.html?u=${c.author}" class="post-mini-ava" style="width: 24px; height: 24px; font-size: 10px;">
+                  ${getAvatarHTML(c.author)}
+                </a>
+                <div style="flex: 1;">
+                  <div>
+                    <a href="profile.html?u=${c.author}" style="font-weight: bold;">${escapeHTML(cAuthor.fullName)}</a>
+                    <span style="color: #999; font-size: 10px; margin-left: 5px;">${c.time}</span>
+                    ${canDelComm ? `<a onclick="deleteFeedComment(${item.id}, ${c.id})" style="color:#999; float:right;">удалить</a>` : ''}
+                  </div>
+                  <div style="margin-top: 1px;">${formattedCommText}</div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          const canDelPost = (item.author === currentUser || (typeof isAdmin === 'function' && isAdmin())) && !item.isFromWall;
+          const formattedPostText = item.text ? (typeof formatTextWithLinks === 'function' ? formatTextWithLinks(item.text) : escapeHTML(item.text)) : '';
+
+          const div = document.createElement('div');
+          div.className = 'wall-post';
+          div.innerHTML = `
+            <a href="profile.html?u=${item.author}" class="post-mini-ava">${getAvatarHTML(item.author)}</a>
+            <div class="post-body">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                  <a href="profile.html?u=${item.author}" style="font-weight: bold;">${escapeHTML(authorObj.fullName)}</a>
+                  <span style="color: #777;">@${escapeHTML(item.author)}</span>
+                  ${feedMode === 'rec' && recScore > 5 ? '<span class="rec-tag">рекомендовано для вас</span>' : ''}
+                </div>
+                ${item.isFromWall ? `<a href="profile.html?u=${item.wallOwner}" style="font-size: 10px; color: #888;">запись со стены »</a>` : ''}
+              </div>
+
+              ${formattedPostText ? `<div style="margin: 5px 0; white-space: pre-wrap;">${formattedPostText}</div>` : ''}
+              ${item.media ? `<img src="${item.media}" class="post-img" loading="lazy" decoding="async">` : ''}
+              ${pollHTML}
+
+              <div class="post-footer" style="align-items: center;">
+                <div>
+                  <span>${item.time}</span>
+                  ${canDelPost ? ` | <a onclick="deleteFeedPost(${item.id})">удалить</a>` : ''}
+                  <a onclick="repostToMyWall(${item.id})" style="margin-left: 8px;">↪ Поделиться</a>
+                </div>
+                <div class="rating-controls">
+                  <button type="button" class="rate-btn up${upActive}" onclick="ratePost(${item.id}, 'up')" title="Нравится">+</button>
+                  <span style="font-weight: bold; min-width: 16px; text-align: center;">${score}</span>
+                  <button type="button" class="rate-btn down${downActive}" onclick="ratePost(${item.id}, 'down')" title="Не нравится">−</button>
+                </div>
+              </div>
+
+              <div class="comments-wrap">
+                ${commentsHTML}
+                <div class="comment-form">
+                  <input type="text" id="comm-in-${item.id}" placeholder="Написать комментарий..." onkeypress="if(event.key==='Enter') addFeedComment(${item.id})">
+                  <button type="button" class="vk-btn-gray" onclick="addFeedComment(${item.id})">Отправить</button>
+                </div>
+              </div>
+            </div>
+          `;
+          container.appendChild(div);
+        });
+
+        if (pool.length > visibleCount) {
+          const more = document.createElement('a');
+          more.className = 'toggle-comments-btn';
+          more.textContent = 'Показать ещё';
+          more.onclick = () => { visibleCount += PAGE_SIZE; renderFeed(); };
+          container.appendChild(more);
+        }
+      }
+
+      window.onCloudSyncUpdate = function() {
+        renderFeed();
+      };
+
+      renderFeed();
+    }
+  </script>
+</body>
+</html>
+
+
+

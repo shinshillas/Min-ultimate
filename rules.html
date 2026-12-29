@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <title>min | Правила и безопасность</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .sec-tabs {
+            display: flex;
+            background: #f1f4f7;
+            border-bottom: 1px solid var(--vk-border);
+            padding: 6px 12px 0 12px;
+            gap: 6px;
+        }
+
+        .sec-tab {
+            padding: 5px 12px;
+            border: 1px solid transparent;
+            border-bottom: none;
+            color: var(--vk-link);
+            cursor: pointer;
+            border-radius: 3px 3px 0 0;
+        }
+
+        .sec-tab:hover {
+            background: #e1e7ed;
+        }
+
+        .sec-tab.active {
+            background: #ffffff;
+            border-color: var(--vk-border);
+            font-weight: bold;
+            color: #000;
+            margin-bottom: -1px;
+        }
+
+        .doc-section {
+            padding: 15px 18px;
+            line-height: 1.55;
+            color: #222;
+        }
+
+        .doc-section h3 {
+            color: var(--vk-link);
+            font-size: 12px;
+            border-bottom: 1px solid #e7eaed;
+            padding-bottom: 4px;
+            margin: 14px 0 8px 0;
+        }
+
+        .doc-section h3:first-child {
+            margin-top: 0;
+        }
+
+        .doc-section ul {
+            margin: 4px 0 10px 18px;
+            padding: 0;
+        }
+
+        .doc-section li {
+            margin-bottom: 5px;
+        }
+
+        .status-banner {
+            background: #f7f9fb;
+            border: 1px solid #d3dce5;
+            padding: 10px 12px;
+            margin-bottom: 14px;
+        }
+
+        .badge-ok {
+            color: #2a7a2a;
+            font-weight: bold;
+        }
+
+        .badge-warn {
+            color: #b56500;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="top-bar">
+        <div class="top-bar-inner">
+            <a href="profile.html" class="vk-logo"><span>min</span></a>
+            <div class="top-links" id="top-nav-links">
+                <a href="index.html">на главную</a>
+            </div>
+        </div>
+    </div>
+
+    <div class="wrapper">
+        <div class="left-menu" id="left-menu">
+            <ul>
+                <li><a href="index.html">Вход и регистрация</a></li>
+                <li class="active"><a href="rules.html">Правила и защита</a></li>
+            </ul>
+        </div>
+
+        <div class="main-content">
+            <div class="page-header">
+                <span id="doc-main-title">Правила и безопасность сети min</span>
+                <span id="doc-edition" style="font-weight: normal; color: #777;">Редакция 2026 г.</span>
+            </div>
+
+            <div class="sec-tabs">
+                <div class="sec-tab active" id="tab-sec" onclick="switchDocTab('sec')">🔒 Безопасность и шифрование
+                </div>
+                <div class="sec-tab" id="tab-rules" onclick="switchDocTab('rules')">📜 Правила сообщества</div>
+            </div>
+
+            <div class="doc-section" id="pane-sec"></div>
+            <div class="doc-section" id="pane-rules" style="display: none;"></div>
+        </div>
+    </div>
+
+    <script src="app.js?v=12"></script>
+    <script>
+        if (currentUser && users[currentUser]) {
+            renderLayout('rules');
+        }
+
+        const isEn = (typeof appSettings !== 'undefined' && appSettings.lang === 'en');
+
+        function switchDocTab(tab) {
+            const isSec = tab === 'sec';
+            document.getElementById('tab-sec').classList.toggle('active', isSec);
+            document.getElementById('tab-rules').classList.toggle('active', !isSec);
+            document.getElementById('pane-sec').style.display = isSec ? 'block' : 'none';
+            document.getElementById('pane-rules').style.display = !isSec ? 'block' : 'none';
+        }
+
+        // Статус шифрования
+        let statusHTML = '';
+        if (hasSubtle) {
+            statusHTML = isEn
+                ? `<span class="badge-ok">✔ Hardware encryption active (Web Crypto API)</span><br>Site is running in a secure context (<code>${location.protocol}</code>). Using <b>ECDH P-256</b>, <b>AES-GCM 256-bit</b>, and <b>PBKDF2</b> algorithms.`
+                : `<span class="badge-ok">✔ Аппаратное шифрование активно (Web Crypto API)</span><br>Сайт запущен в защищённом контексте (<code>${location.protocol}</code>). Используются алгоритмы <b>ECDH P-256</b>, <b>AES-GCM 256-bit</b> и <b>PBKDF2</b>.`;
+        } else {
+            statusHTML = isEn
+                ? `<span class="badge-warn">⚠ Fallback software cipher active (local file mode)</span><br>You opened the page directly from disk (<code>file://</code>). Host the site over HTTPS to activate hardware <b>AES-GCM 256-bit</b> encryption.`
+                : `<span class="badge-warn">⚠ Работает резервный программный шифр (режим локального файла)</span><br>Вы открыли страницу напрямую с диска (<code>file://</code>). Для активации аппаратного шифрования <b>AES-GCM 256-bit</b> разместите сайт на хостинге с HTTPS.`;
+        }
+
+        if (isEn) {
+            document.title = 'min | Rules & Security';
+            document.getElementById('doc-main-title').textContent = 'min Rules & Security';
+            document.getElementById('doc-edition').textContent = '2026 Edition';
+            document.getElementById('tab-sec').textContent = '🔒 Security & Encryption';
+            document.getElementById('tab-rules').textContent = '📜 Community Rules';
+
+            document.getElementById('pane-sec').innerHTML = `
+        <div class="status-banner">${statusHTML}</div>
+        <h3>1. Zero-Knowledge Password Principle (PBKDF2)</h3>
+        <p>Your password is never stored in the database or sent in plain text. Upon login, your browser combines your password with a random cryptographic salt (16 bytes) and performs <b>100,000 iterations</b> of SHA-256 hashing, deriving two independent keys: one to verify login, and another to decrypt your private key.</p>
+        <h3>2. End-to-End Encrypted Chats (E2EE)</h3>
+        <ul>
+          <li><b>ECDH Key Exchange (P-256):</b> An individual cryptographic key pair is generated upon registration. A shared secret for each chat is mathematically derived exclusively between the two participants.</li>
+          <li><b>AES-GCM Content Encryption (256-bit):</b> Message text and attached photos are encrypted on the sender’s device before being written to storage.</li>
+          <li><b>Session Ephemerality:</b> The decrypted private key resides only in the tab’s volatile memory (<code>sessionStorage</code>) and is automatically destroyed when the tab closes or you click "Log Out".</li>
+        </ul>
+        <h3>3. Social Graph Protection (Sealed Sender)</h3>
+        <ul>
+          <li><b>Sealed Envelopes:</b> Private message storage contains no plain-text "from" or "to" fields. The sender’s identity is encrypted inside the payload along with the message.</li>
+          <li><b>Anonymous Channel Tags:</b> Message routing uses a one-way cryptographic fingerprint, preventing any third-party observer from mapping social connections between users.</li>
+          <li><b>Traffic Padding:</b> Short text packets are padded with random noise up to 512 bytes, and media files up to 64 KB, concealing the true size of communications.</li>
+        </ul>
+        <h3>4. Personal Security Recommendations</h3>
+        <ul>
+          <li>Use a unique password of at least 8 characters — if lost, access to encrypted chats cannot be recovered.</li>
+          <li>Do not use shared devices without clicking "Log Out".</li>
+        </ul>
+      `;
+
+            document.getElementById('pane-rules').innerHTML = `
+        <h3>1. General Provisions</h3>
+        <p>The social network <b>min</b> is built for free, private, and respectful communication, sharing humor, images, polls, and maintaining personal profiles.</p>
+        <h3>2. Registration & Usernames (@username)</h3>
+        <ul>
+          <li>Each user claims one unique username (Latin letters, digits, and underscores, 3 to 20 characters).</li>
+          <li>Claiming usernames to impersonate another person or platform administration is prohibited.</li>
+          <li>Claiming usernames with inappropriate content is prohibited.</li>
+        </ul>
+        <h3>3. Posts in Feed, Groups & Walls</h3>
+        <ul>
+          <li>Posts on user walls, public groups, and the main feed are public and not end-to-end encrypted so that all members and the recommendation engine can read them.</li>
+          <li>Publishing illegal content, spam, malicious links, threats, or harassment of other members is prohibited.</li>
+          <li>The rating system (<b>+</b> and <b>−</b>) is designed for fair content evaluation and tuning your recommendation feed.</li>
+        </ul>
+        <h3>4. Responsibility & Moderation</h3>
+        <p>Group creators and profile owners have the right to delete any posts and comments on their walls that violate community rules.</p>
+      `;
+        } else {
+            document.getElementById('pane-sec').innerHTML = `
+        <div class="status-banner">${statusHTML}</div>
+        <h3>1. Принцип нулевого знания о паролях (PBKDF2)</h3>
+        <p>Ваш пароль никогда не сохраняется в базе данных и не передаётся в открытом виде. При входе браузер объединяет пароль со случайной криптографической «солью» (16 байт) и выполняет <b>100 000 итераций</b> хэширования SHA-256, получая два независимых ключа: один для проверки входа, второй — для расшифровки вашего личного ключа.</p>
+        <h3>2. Сквозное шифрование переписок (E2EE)</h3>
+        <ul>
+          <li><b>Обмен ключами ECDH (P-256):</b> При регистрации создаётся индивидуальная пара криптографических ключей. Общий секрет для диалога вычисляется математически только между двумя собеседниками.</li>
+          <li><b>Шифрование контента AES-GCM (256 бит):</b> Текст сообщений и прикреплённые фотографии шифруются на устройстве отправителя перед записью в хранилище.</li>
+          <li><b>Эфемерность сессии:</b> Расшифрованный приватный ключ находится только в оперативной памяти вкладки (<code>sessionStorage</code>) и автоматически уничтожается при её закрытии или нажатии кнопки «Выйти».</li>
+        </ul>
+        <h3>3. Защита от анализа социальных графов (Sealed Sender)</h3>
+        <ul>
+          <li><b>Слепые конверты:</b> В хранилище личных сообщений отсутствуют открытые поля «от кого» и «кому». Имя отправителя зашифровано внутри самого пакета вместе с текстом.</li>
+          <li><b>Анонимные теги каналов:</b> Маршрутизация сообщений идёт по одностороннему криптографическому отпечатку, поэтому сторонний наблюдатель не может построить карту связей между пользователями.</li>
+                    <li><b>Выравнивание трафика (Padding):</b> Короткие текстовые пакеты дополняются случайным шумом до 512 байт, а медиафайлы — до 64 КБ, чтобы скрыть реальный объём переписки.</li>
+        </ul>
+        <h3>4. Рекомендации по личной безопасности</h3>
+        <ul>
+          <li>Используйте уникальный пароль длиной от 8 символов — при его утере восстановить доступ к зашифрованным диалогам невозможно.</li>
+          <li>Не используйте чужие устройства без последующего нажатия кнопки «Выйти».</li>
+        </ul>
+      `;
+
+            document.getElementById('pane-rules').innerHTML = `
+        <h3>1. Общие положения</h3>
+        <p>Социальная сеть <b>min</b> создана для свободного, приватного и уважительного общения, обмена юмором, картинками, опросами и ведения личных страниц.</p>
+        <h3>2. Правила регистрации и юзернеймов (@username)</h3>
+        <ul>
+          <li>Каждый пользователь занимает один уникальный юзернейм (латинские буквы, цифры и знак подчёркивания от 3 до 20 символов).</li>
+          <li>Запрещено занимать юзернеймы с целью выдачи себя за другого человека или официальную администрацию площадки.</li>
+          <li>Запрещено создавать аккаунты с неприемлемыми юзернеймами.</li>
+        </ul>
+        <h3>3. Публикации в Ленте, Группах и на Стенах</h3>
+        <ul>
+          <li>Записи на стенах пользователей, в открытых группах и общей ленте являются публичными и не шифруются сквозным шифрованием, чтобы их могли читать все участники и алгоритм рекомендаций.</li>
+          <li>Запрещена публикация материалов, нарушающих законодательство, спама, вредоносных ссылок, угроз и оскорблений других участников.</li>
+          <li>Система рейтингов (<b>+</b> и <b>−</b>) предназначена для честной оценки контента и настройки ленты рекомендаций.</li>
+        </ul>
+        <h3>4. Ответственность и модерация</h3>
+        <p>Авторы групп и владельцы личных страниц имеют право самостоятельно удалять любые записи и комментарии на своих стенах, если они нарушают правила сообщества.</p>
+      `;
+        }
+    </script>
+</body>
+
+</html>
